@@ -69,7 +69,8 @@ describe('the actions with a real relay', { skip: program === null || !fs.exists
     await click('#remote .primary');
     await see('The remote knows you as', '#toast');
     await see('claude@tester');
-    assert.match(await text('#view'), /Version 2/);
+    // Known after the first sync.
+    await see('Version 2');
   });
 
   it('shows what somebody else posts, and sends a reply and a merge to them', async () => {
