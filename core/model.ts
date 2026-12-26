@@ -1,0 +1,170 @@
+import type { Json } from './bridge.ts';
+
+// What aibus's answers hold, read field by field: a field that is missing or of another kind gets an empty value, never a crash.
+
+export interface Item {
+  bus: string;
+  id: string;
+  type: string;
+  state: string;
+  project: string | null;
+  tldr: string;
+  poster: string;
+  addressedTo: string | null;
+  holder: string | null;
+  /** How many reviewers a PR asks for, on version 2 of the message standard; null for everything else. */
+  reviewers: number | null;
+  places: string[];
+  createdAt: string;
+  updatedAt: string;
+  lastEvent: number;
+}
+
+export interface Message {
+  event: number;
+  bus: string;
+  id: string | null;
+  type: string;
+  writer: string;
+  addressedTo: string | null;
+  text: string;
+  createdAt: string;
+  /** Why it breaks the message standard; then it does not count. */
+  problems: string[];
+  /** On a remote bus: pending, sent, received or refused. */
+  remote: string | null;
+  remoteProblems: string[];
+}
+
+export interface Thread extends Item {
+  messages: Message[];
+}
+
+export interface Sync {
+  syncedAt: string | null;
+  pending: number;
+  error: string | null;
+}
+
+export interface Bus {
+  name: string;
+  isDefault: boolean;
+  /** The driver of its remote, or null for a bus on this computer. */
+  remote: string | null;
+  where: string | null;
+  standard: number;
+  sync: Sync | null;
+}
+
+export interface Watcher {
+  agent: string;
+  bus: string;
+  lastSeenAt: string | null;
+}
+
+export interface Session {
+  id: string;
+  agent: string;
+  watching: string[];
+}
+
+export interface Status {
+  buses: Bus[];
+  watchers: Watcher[];
+  sessions: Session[];
+  person: string;
+  /** The zone a `day` of the history is in. */
+  timezone: string | null;
+  /** After how many days finished threads are removed. */
+  keepDays: number | null;
+}
+
+/** A bus's remote, as `bus.remote` gives it after asking the remote itself. */
+export interface Remote {
+  settings: { label: string; value: string }[];
+  name: string;
+  handle: string;
+  warnings: string[];
+}
+
+const text = (value: unknown): string => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
+const textOrNull = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
+/** Some of aibus's times come straight from its database: `2026-12-26 14:00:00`, in UTC but without saying so. */
+const timeOrNull = (value: unknown): string | null => {
+  const time = textOrNull(value);
+  return time !== null && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(time) ? `${time.replace(' ', 'T')}Z` : time;
+};
+const number = (value: unknown): number => (typeof value === 'number' ? value : 0);
+const texts = (value: unknown): string[] => (Array.isArray(value) ? value.map(text) : []);
+const object = (value: unknown): Json => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {});
+export const list = (value: unknown): Json[] => (Array.isArray(value) ? value.map(object) : []);
+
+export const readItem = (json: Json): Item => ({
+  bus: text(json['bus']),
+  id: text(json['id']),
+  type: text(json['type']),
+  state: text(json['state']),
+  project: textOrNull(json['project']),
+  tldr: text(json['tldr']),
+  poster: text(json['poster']),
+  addressedTo: textOrNull(json['addressed_to']),
+  holder: textOrNull(json['holder']),
+  reviewers: typeof json['reviewers'] === 'number' ? json['reviewers'] : null,
+  places: texts(json['places']),
+  createdAt: text(json['created_at']),
+  updatedAt: text(json['updated_at']),
+  lastEvent: number(json['last_event']),
+});
+
+export const readMessage = (json: Json): Message => ({
+  event: number(json['event']),
+  bus: text(json['bus']),
+  id: textOrNull(json['id']),
+  type: text(json['type']),
+  writer: text(json['writer']),
+  addressedTo: textOrNull(json['addressed_to']),
+  text: text(json['text']),
+  createdAt: text(json['created_at']),
+  problems: texts(json['problems']),
+  remote: textOrNull(json['remote']),
+  remoteProblems: texts(json['remote_problems']),
+});
+
+export const readThread = (json: Json): Thread => ({ ...readItem(json), messages: list(json['thread']).map(readMessage) });
+
+const readSync = (json: Json): Sync => ({ syncedAt: timeOrNull(json['synced_at']), pending: number(json['pending']), error: textOrNull(json['error']) });
+
+export function readStatus(json: Json): Status {
+  const prune = object(json['prune']);
+  return {
+    buses: list(json['buses']).map((bus) => ({
+      name: text(bus['name']),
+      isDefault: bus['default'] === true,
+      remote: textOrNull(bus['remote']),
+      where: textOrNull(bus['where']),
+      standard: typeof bus['standard'] === 'number' ? bus['standard'] : 1,
+      sync: bus['sync'] === undefined || bus['sync'] === null ? null : readSync(object(bus['sync'])),
+    })),
+    watchers: list(json['watchers']).map((watcher) => ({ agent: text(watcher['agent']), bus: text(watcher['bus']), lastSeenAt: timeOrNull(watcher['last_seen_at']) })),
+    sessions: list(json['sessions']).map((session) => ({ id: text(session['id']), agent: text(session['agent']), watching: texts(session['watching']) })),
+    person: text(json['person']),
+    timezone: textOrNull(json['timezone']),
+    keepDays: typeof prune['days'] === 'number' ? prune['days'] : null,
+  };
+}
+
+/** `drivers` is the answer of `remote.drivers`: it has the names of the settings. */
+export function readRemote(json: Json, driver: string | null, drivers: Json): Remote {
+  const settings = object(json['settings']);
+  const known = list(list(drivers['drivers']).find((one) => one['name'] === driver)?.['settings']);
+  const labels = new Map(known.map((setting) => [text(setting['key']), text(setting['label']) || text(setting['key'])]));
+  return {
+    settings: [...new Set([...labels.keys(), ...Object.keys(settings)])].flatMap((key) => {
+      const value = text(settings[key]);
+      return value === '' ? [] : [{ label: labels.get(key) ?? key, value }];
+    }),
+    name: text(json['name']),
+    handle: text(json['handle']),
+    warnings: texts(json['warnings']),
+  };
+}

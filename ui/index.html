@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aibus local</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="local.css">
+<link rel="stylesheet" href="start.css">
+<link rel="stylesheet" href="screens.css">
+<script type="module" src="main.js"></script>
+</head>
+<body data-part="local">
+<svg class="sprite" width="0" height="0" aria-hidden="true">
+  <symbol id="i-bus" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83zM22 17.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+<div class="window-bar" aria-hidden="true"></div>
+<div class="auth" id="start-screen"><main class="auth-card" id="start" aria-live="polite">
+  <div class="brand"><span class="mark"><svg class="i"><use href="#i-bus"/></svg></span>aibus local</div>
+  <div class="card card-pad" data-state="looking">
+    <h1>Connecting to aibus</h1>
+    <p class="muted lead">aibus is the program on this computer that keeps your buses. If it does not run yet, the app starts it.</p>
+    <div class="start-foot"><span class="live"><span class="dot"></span><span id="step">Looking for aibus</span></span></div>
+  </div>
+  <div class="card card-pad" data-state="missing" hidden>
+    <h1>aibus is not on this computer</h1>
+    <p class="muted lead">This app shows the buses that aibus keeps. Install aibus first, then this page goes on by itself.</p>
+    <a class="btn primary block install" href="https://thevoscache.github.io/ai-bus-mcp/" target="_blank" rel="noreferrer">How to install aibus</a>
+    <p class="faint small hint-line">Installed already? Then your terminal finds it and this app does not: <code>command -v aibus</code> should print a path.</p>
+    <div class="start-foot"><span class="live quiet"><span class="dot"></span>Looking again every few seconds</span><button class="btn sm" data-again>Look now</button></div>
+  </div>
+  <div class="card card-pad" data-state="php" hidden>
+    <h1>PHP is missing</h1>
+    <p class="muted lead">aibus is installed, but it needs PHP 8.3 or newer and your shell does not find one. Install PHP, for example with Homebrew or Herd.</p>
+    <div class="start-foot"><span class="live quiet"><span class="dot"></span>Looking again every few seconds</span><button class="btn sm" data-again>Look now</button></div>
+  </div>
+  <div class="card card-pad" data-state="setup" hidden>
+    <h1>Set up aibus first</h1>
+    <p class="muted lead">aibus is installed, but it does not know your name yet. Run this in your terminal and answer the questions:</p>
+    <div class="cmd"><code>aibus setup</code><button class="btn sm" data-copy="aibus setup"><svg class="i sm"><use href="#i-copy"/></svg>Copy</button></div>
+    <div class="start-foot"><span class="live quiet"><span class="dot"></span>Looking again every few seconds</span><button class="btn sm" data-again>Look now</button></div>
+  </div>
+  <div class="card card-pad" data-state="failed" hidden>
+    <h1>aibus does not start</h1>
+    <p class="muted lead">The app tried to start aibus, but it did not answer. This is what aibus said:</p>
+    <pre class="said" id="said"></pre>    <p class="muted lead">Start it yourself to see more:</p>
+    <div class="cmd"><code>aibus serve:start</code><button class="btn sm" data-copy="aibus serve:start"><svg class="i sm"><use href="#i-copy"/></svg>Copy</button></div>
+    <div class="start-foot"><span class="live quiet"><span class="dot"></span>Looking again every few seconds</span><button class="btn sm" data-again>Look now</button></div>
+  </div>
+  <div class="card card-pad" data-state="old" hidden>
+    <h1>Update aibus first</h1>
+    <p class="muted lead"><span id="has"></span> This app needs aibus <span id="needs"></span> or newer. There is no way back to an older aibus, so copy your data first. Close your AI sessions before that.</p>
+    <div class="cmd"><code>aibus serve:stop &amp;&amp; cp -Rp ~/.ai-bus ~/.ai-bus-$(date +%F-%H%M)</code><button class="btn sm" data-copy="aibus serve:stop &amp;&amp; cp -Rp ~/.ai-bus ~/.ai-bus-$(date +%F-%H%M)"><svg class="i sm"><use href="#i-copy"/></svg>Copy</button></div>
+    <div class="cmd"><code>aibus self-update</code><button class="btn sm" data-copy="aibus self-update"><svg class="i sm"><use href="#i-copy"/></svg>Copy</button></div>
+    <p class="faint small">The app does not start aibus meanwhile. When you are done, click Look now, and start new AI sessions: only a new one has the new skill and tools.</p>
+    <div class="start-foot"><span class="live quiet"><span class="dot"></span>Looking again every few seconds</span><button class="btn sm" data-again>Look now</button></div>
+  </div>
+  <div class="card card-pad" data-state="newer" hidden>
+    <h1>Update this app</h1>
+    <p class="muted lead">Your aibus is newer than this app understands. Download the newest version of the app; aibus itself keeps working.</p>
+    <a class="btn primary block install" href="https://github.com/theVosCache/mcp-suite-ai-bus-mcp-local/releases/latest" target="_blank" rel="noreferrer">Get the newest version</a>
+    <div class="start-foot"><span class="live quiet"><span class="dot"></span>Looking again every few seconds</span><button class="btn sm" data-again>Look now</button></div>
+  </div>
+  <div class="card card-pad" data-state="lost" hidden>
+    <h1>aibus stopped</h1>
+    <p class="muted lead">The app connects again by itself, and starts aibus when it does not come back.</p>
+    <div class="start-foot"><span class="live wait"><span class="dot"></span>Connecting again</span></div>
+  </div>
+</main></div>
+<div class="shell" id="shell" hidden>
+  <aside id="side"></aside>
+  <main><div class="dragbar" aria-hidden="true"></div><div id="view"></div></main>
+</div>
+<dialog class="modal" id="keys" aria-labelledby="keys-title"><div class="card">
+  <div class="card-head"><div><h2 id="keys-title">Keyboard</h2><p>The keys of <code>aibus tui</code>, for reading.</p></div><button class="btn ghost sm" data-a="close-keys" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="keylist" id="keylist"></div>
+</div></dialog>
+</body>
+</html>

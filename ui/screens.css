@@ -1,0 +1,28 @@
+/* What the screens of the app need on top of the design's styles (local.css). */
+
+/* Open and Closed: the list and the thread each scroll by themselves, so a long thread can be read next to a long list, and nothing jumps. */
+.page.panes{display:flex;flex-direction:column;height:calc(100vh - 28px);padding-bottom:20px}
+.page.panes .lost{flex:none} .page.panes .screen{display:flex;flex-direction:column;flex:1;min-height:0} .page.panes .page-head{flex:none}
+.panes .split{flex:1;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+.panes .items{overflow-y:auto} .panes .thread-col{position:static;overflow-y:auto;border-radius:var(--radius)}
+/* No content-visibility here, although it makes long lists quicker: a screen reader then gets rows without a name. */
+.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+/* a character that turns the direction around must not make another address of a link */
+.refs>*{direction:ltr;unicode-bidi:bidi-override}
+
+/* any text can be one long word */
+.msg .text,.thread-top .sum,.it b,.it small,.agent,.chip,.grow,.what,.said{overflow-wrap:anywhere;min-width:0}
+.thread-top h2.sum{font-family:var(--sans);letter-spacing:0;line-height:1.4}
+.msg .text{white-space:pre-wrap} .msg .text.more{margin-top:10px;color:var(--muted)}
+.msg .head .to{color:var(--blue)} .msg .head time{color:var(--faint)}
+.day{margin-bottom:14px}
+.id{display:block;white-space:nowrap}
+.setting+.setting::before{content:" · "}
+.service-tile{cursor:default}
+table.history td{vertical-align:top} table.history td:not(.what){white-space:nowrap}
+
+dialog.modal{width:auto;max-width:none;height:auto;max-height:none;border:0;color:inherit;background:none;padding:16px;margin:auto}
+dialog.modal[open]{display:block} dialog.modal::backdrop{background:rgba(2,6,23,.7)} dialog.modal .card{width:min(460px,calc(100vw - 32px))}
+
+@media (max-width:1100px){ .service-tile{display:flex} }
+@media (max-width:870px){ table.history td:not(.what){white-space:normal} td.what{text-align:left!important} .id{display:inline;margin-left:8px} }

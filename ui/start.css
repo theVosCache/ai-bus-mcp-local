@@ -1,0 +1,8 @@
+/* The start screen. In the design these are style attributes, which the app's content security policy does not allow. */
+.sprite{position:absolute}
+#start{max-width:480px}
+.lead{margin-top:8px}
+.install{margin-top:20px}
+.hint-line{margin-top:12px}
+.live.wait .dot{background:var(--amber);box-shadow:none}
+.window-bar{position:fixed;inset:0 0 auto;height:40px;-webkit-app-region:drag}
