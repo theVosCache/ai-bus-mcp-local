@@ -65,13 +65,19 @@ npm run stop
 `npm run pack:own` makes the app as it is released, without its checks, in `dist/own/mac-arm64`. That one does use your own buses.
 
 ### Checks
+**No automatic run may take the focus.** Somebody works on the Mac meanwhile: a test, or a try by a script, shows no window, no dialog and no Dock icon.
+Tests start the app through `AppUnderTest`, which sets `AIBUS_TEST_QUIET=1`; do the same for `npm start` in a script. A packaged app is opened with
+`open -g -j`. Focus in the page comes from `Emulation.setFocusEmulationEnabled`. A release does not know `AIBUS_TEST_QUIET`: opened with `-g -j` it stays hidden, but has a Dock icon
+while it runs.
+
 | Command | What |
 |---|---|
 | `npm run check` | types and lint |
 | `npm test` | the connection, the lists, the texts and the loading, against a fake aibus |
 | `npm run test:aibus` | the same with a real aibus, in temporary homes |
-| `npm run test:app` | the window, its safety, the screens and every action on a real aibus, and side by side with the TUI (needs tmux); opens the app and closes it. With `AIBUS_TEST_RELAY` also on a real relay (see `test/app/relay.test.ts`) |
-| `npm run test:packaged` | makes the packaged app, opens it as the Finder does, measures it (macOS) |
+| `npm run test:app` | the window, its safety, the screens and every action on a real aibus, and side by side with the TUI (needs tmux); the window is never on screen. With `AIBUS_TEST_RELAY` also on a real relay (see `test/app/relay.test.ts`) |
+| `npm run test:packaged` | makes the packaged app, opens it through macOS in the background, measures it (macOS) |
+| `npm run test:shown` | that a normal start does show the window, in front. **Takes the focus** for a few seconds, so nothing else runs it |
 
 ### Release
 On a Mac with Apple silicon, with the version in `package.json` and `CHANGELOG.md`, everything committed, and the version as the tag of that commit:

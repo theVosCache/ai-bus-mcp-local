@@ -15,4 +15,5 @@ The first release, for a Mac with Apple silicon. It needs aibus 0.6.0.
 - An icon: the mark of the sidebar.
 - A start screen for each reason it cannot connect: aibus is not found, PHP is missing, aibus is not set up, does not start or is too
   old, or the app itself is too old.
+- Opened hidden, as macOS can do, the app waits with its window until you go to it.
 - The version in the About window, and "Look for a New Version" in the menu, which opens the releases in the browser.

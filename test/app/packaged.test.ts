@@ -28,8 +28,8 @@ describe('the packaged app', { skip: process.platform === 'darwin' && fs.existsS
 
   before(async () => {
     begin = Date.now();
-    // `open -W` waits for the app. An almost empty environment: nothing of this terminal may help the app.
-    app = new AppUnderTest('/usr/bin/open', ['-W', '-n', '--env', `AIBUS_HOME=${home.folder}`, ...(program === null ? [] : ['--env', `AIBUS_PROGRAM=${program}`]), bundle, '--args', ...(given === undefined ? [] : [`--user-data-dir=${userData}`])], { HOME: process.env['HOME'], PATH: '/usr/bin:/bin' }, userData);
+    // In the background and hidden (-g -j): it does not take the focus. `open -W` waits for the app. An almost empty environment: nothing of this terminal may help the app.
+    app = new AppUnderTest('/usr/bin/open', ['-W', '-n', '-g', '-j', '--env', 'AIBUS_TEST_QUIET=1', '--env', `AIBUS_HOME=${home.folder}`, ...(program === null ? [] : ['--env', `AIBUS_PROGRAM=${program}`]), bundle, '--args', ...(given === undefined ? [] : [`--user-data-dir=${userData}`])], { HOME: process.env['HOME'], PATH: '/usr/bin:/bin' }, userData);
     await app.open();
   });
   after(async () => {

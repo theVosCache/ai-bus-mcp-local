@@ -17,6 +17,7 @@
     "test": "node --test 'test/core/*.test.ts'",
     "test:aibus": "node --test 'test/aibus/*.test.ts'",
     "test:app": "npm run build && node --test --test-concurrency=1 test/app/window.test.ts test/app/screens.test.ts test/app/actions.test.ts test/app/guards.test.ts test/app/tui.test.ts test/app/relay.test.ts",
+    "test:shown": "npm run build && AIBUS_TEST_SHOWN=1 node --test test/app/shown.test.ts",
     "test:packaged": "npm run pack && node --test test/app/packaged.test.ts",
     "build": "node scripts/build.ts",
     "start": "npm run build && node scripts/start.ts",

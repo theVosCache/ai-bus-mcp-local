@@ -14,6 +14,13 @@ declare const DEVELOPMENT: boolean;
 /** A new version is looked for by the user, in the browser: the app itself asks nothing on the internet. */
 const RELEASES = 'https://github.com/theVosCache/mcp-suite-ai-bus-mcp-local/releases';
 
+/**
+ * A test, or a try by a script: it never takes the focus, has no Dock icon and shows no window or dialog, because somebody works on this Mac
+ * meanwhile. Only in development; the released app does not know it.
+ */
+const QUIET = DEVELOPMENT && process.env['AIBUS_TEST_QUIET'] === '1';
+if (QUIET && process.platform === 'darwin') app.setActivationPolicy('accessory');
+
 app.enableSandbox();
 registerPages();
 
@@ -23,7 +30,7 @@ try {
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   // Before the app is ready this is a dialog on macOS, which waits for a click; a test cannot click it.
-  if (DEVELOPMENT && process.env['AIBUS_TEST_QUIET'] === '1') console.error(message);
+  if (QUIET) console.error(message);
   else dialog.showErrorBox('AI Bus Local', message);
   app.exit(1);
 }
@@ -45,12 +52,13 @@ function run(home: Home): void {
   let window: BrowserWindow | null = null;
   const open = (): void => {
     if (window !== null) {
+      if (QUIET) return;
       if (window.isMinimized()) window.restore();
       window.show();
       window.focus();
       return;
     }
-    window = openWindow(DEVELOPMENT);
+    window = openWindow(DEVELOPMENT, QUIET);
     window.on('closed', () => {
       window = null;
     });
