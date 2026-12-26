@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Connection } from '../../core/connection.ts';
@@ -252,6 +253,15 @@ describe('the screens', { skip: program === null ? 'there is no aibus' : false }
     assert.equal(await js(`document.querySelector('dialog').open`), false);
     await press('Tab');
     assert.notEqual(await js(`document.activeElement.tagName`), 'BODY');
+  });
+
+  it('has its own name in its menu, and opens the releases in the browser only when it is asked', async () => {
+    const stub = `(() => { electron.shell.openExternal = (url) => { (globalThis.opened ??= []).push(url); return Promise.resolve(); }; return true; })()`;
+    assert.equal(await real.app.inMain(stub), true);
+    const menu = `electron.Menu.getApplicationMenu().items[0].submenu.items`;
+    assert.deepEqual(JSON.parse(String(await real.app.inMain(`JSON.stringify([electron.app.name, electron.app.getVersion(), ${menu}.filter((item) => item.type !== 'separator').map((item) => item.label).slice(0, 2)])`))), ['AI Bus Local', (JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string }).version, ['About AI Bus Local', 'Look for a New Version…']]);
+    await real.app.inMain(`${menu}.find((item) => item.label === 'Look for a New Version…').click()`);
+    assert.equal(await real.app.inMain(`JSON.stringify(globalThis.opened)`), '["https://github.com/theVosCache/mcp-suite-ai-bus-mcp-local/releases"]');
   });
 
   it('has the screens, the next bus and the days in its menu', async () => {

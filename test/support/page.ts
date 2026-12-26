@@ -11,9 +11,10 @@ export class AppUnderTest {
   #id = 0;
   readonly #waiting = new Map<number, (message: Record<string, unknown>) => void>();
 
-  constructor(program: string, args: string[], env: NodeJS.ProcessEnv, userData: string) {
+  /** The app stays out of the way of whoever works on this Mac: no focus, no Dock icon, no window. `shown`: only for the test of that itself. */
+  constructor(program: string, args: string[], env: NodeJS.ProcessEnv, userData: string, shown = false) {
     this.#folder = userData;
-    this.process = spawn(program, [...args, '--remote-debugging-port=0'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    this.process = spawn(program, [...args, '--remote-debugging-port=0'], { env: { ...env, AIBUS_TEST_QUIET: shown ? '0' : '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
     for (const stream of [this.process.stdout, this.process.stderr]) stream?.on('data', (text: Buffer) => { this.output += text.toString(); });
   }
 

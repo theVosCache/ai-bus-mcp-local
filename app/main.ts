@@ -1,8 +1,8 @@
 import path from 'node:path';
-import { app, dialog, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron';
+import { app, dialog, Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron';
 import type { MenuChoice } from '../core/bridge.ts';
 import { findHome, type Home } from '../core/home.ts';
-import { Link } from '../core/link.ts';
+import { Link, MIN_VERSION } from '../core/link.ts';
 import { connectBridge } from './bridge.ts';
 import { MENU } from './channels.ts';
 import { registerPages, servePages } from './pages.ts';
@@ -10,6 +10,16 @@ import { openWindow } from './window.ts';
 
 /** Filled in by scripts/build.ts: false only in a release. */
 declare const DEVELOPMENT: boolean;
+
+/** A new version is looked for by the user, in the browser: the app itself asks nothing on the internet. */
+const RELEASES = 'https://github.com/theVosCache/mcp-suite-ai-bus-mcp-local/releases';
+
+/**
+ * A test, or a try by a script: it never takes the focus, has no Dock icon and shows no window or dialog, because somebody works on this Mac
+ * meanwhile. Only in development; the released app does not know it.
+ */
+const QUIET = DEVELOPMENT && process.env['AIBUS_TEST_QUIET'] === '1';
+if (QUIET && process.platform === 'darwin') app.setActivationPolicy('accessory');
 
 app.enableSandbox();
 registerPages();
@@ -20,7 +30,7 @@ try {
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   // Before the app is ready this is a dialog on macOS, which waits for a click; a test cannot click it.
-  if (DEVELOPMENT && process.env['AIBUS_TEST_QUIET'] === '1') console.error(message);
+  if (QUIET) console.error(message);
   else dialog.showErrorBox('AI Bus Local', message);
   app.exit(1);
 }
@@ -42,12 +52,13 @@ function run(home: Home): void {
   let window: BrowserWindow | null = null;
   const open = (): void => {
     if (window !== null) {
+      if (QUIET) return;
       if (window.isMinimized()) window.restore();
       window.show();
       window.focus();
       return;
     }
-    window = openWindow(DEVELOPMENT);
+    window = openWindow(DEVELOPMENT, QUIET);
     window.on('closed', () => {
       window = null;
     });
@@ -77,6 +88,7 @@ function run(home: Home): void {
   void app.whenReady().then(async () => {
     // The packaged app has its icon in the bundle; `npm start` runs Electron's own.
     if (!app.isPackaged) app.dock?.setIcon(path.join(import.meta.dirname, '..', 'build', 'icon.png'));
+    app.setAboutPanelOptions({ applicationName: 'AI Bus Local', applicationVersion: app.getVersion(), version: '', copyright: '© 2026 theVosCache', credits: `A window on the aibus that runs on this computer.\nNeeds aibus ${MIN_VERSION} or newer.` });
     Menu.setApplicationMenu(Menu.buildFromTemplate(menu((choice) => {
       open();
       window?.webContents.send(MENU, choice);
@@ -91,7 +103,16 @@ function run(home: Home): void {
 function menu(choose: (choice: MenuChoice) => void): MenuItemConstructorOptions[] {
   const item = (label: string, choice: MenuChoice, accelerator?: string): MenuItemConstructorOptions => ({ label, ...(accelerator === undefined ? {} : { accelerator }), click: () => { choose(choice); } });
   return [
-    ...(process.platform === 'darwin' ? [{ role: 'appMenu' } as const] : []),
+    {
+      label: 'AI Bus Local',
+      submenu: [
+        { role: 'about', label: 'About AI Bus Local' },
+        { label: 'Look for a New Version…', click: () => { void shell.openExternal(RELEASES); } },
+        { type: 'separator' },
+        ...(process.platform === 'darwin' ? [{ role: 'services' }, { type: 'separator' }, { role: 'hide', label: 'Hide AI Bus Local' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }] as const : []),
+        { role: 'quit', label: 'Quit AI Bus Local' },
+      ],
+    },
     { role: 'editMenu' },
     {
       label: 'Go',

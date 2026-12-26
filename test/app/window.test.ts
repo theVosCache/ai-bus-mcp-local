@@ -31,7 +31,7 @@ describe('the window', () => {
   before(async () => {
     await new Promise<void>((resolve) => outside.listen(0, '127.0.0.1', resolve));
     await aibus.listen(home.socket);
-    app = new AppUnderTest(program, ['.'], { ...process.env, AIBUS_HOME: home.folder }, userData);
+    app = new AppUnderTest(program, ['.', '--inspect=0'], { ...process.env, AIBUS_HOME: home.folder }, userData);
     await app.open();
   });
   after(async () => {
@@ -47,6 +47,11 @@ describe('the window', () => {
     assert.equal(await app.evaluate(`document.querySelector('#view h1').textContent`), 'Open');
     assert.equal(await app.evaluate(`document.querySelector('.nav a[href="#buses"] .count').textContent`), '1');
     await picture('connected');
+  });
+
+  it('stays out of the way of whoever works on this Mac', { skip: process.platform === 'darwin' ? false : 'macOS only' }, async () => {
+    const [window, active, dock] = JSON.parse(String(await app.inMain(`JSON.stringify([electron.BrowserWindow.getAllWindows().map((one) => one.isVisible()), electron.app.isActive(), electron.app.dock.isVisible()])`))) as unknown[];
+    assert.deepEqual([window, active, dock], [[false], false, false]);
   });
 
   it('gives the page no Node and no Electron, only the bridge', async () => {

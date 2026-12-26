@@ -7,7 +7,10 @@ import { aibus, program } from '../support/aibus.ts';
 import { temporaryHome } from '../support/fake-aibus.ts';
 import { AppUnderTest, eventually } from '../support/page.ts';
 
-const bundle = path.resolve('dist/mac-arm64/AI Bus Local.app');
+// AIBUS_TEST_BUNDLE: another one, such as the release. That one has its own folder for settings, so it is told to use the one of the test.
+const given = process.env['AIBUS_TEST_BUNDLE'];
+const bundle = path.resolve(given ?? 'dist/mac-arm64/AI Bus Local.app');
+const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string };
 const text = (command: string, args: string[]) => spawnSync(command, args, { encoding: 'utf8' }).stdout;
 
 // The packaged app, opened through macOS as the Finder does it, with the installed aibus in a home of its own.
@@ -25,8 +28,8 @@ describe('the packaged app', { skip: process.platform === 'darwin' && fs.existsS
 
   before(async () => {
     begin = Date.now();
-    // `open -W` waits for the app. An almost empty environment: nothing of this terminal may help the app.
-    app = new AppUnderTest('/usr/bin/open', ['-W', '-n', '--env', `AIBUS_HOME=${home.folder}`, ...(program === null ? [] : ['--env', `AIBUS_PROGRAM=${program}`]), bundle, '--args'], { HOME: process.env['HOME'], PATH: '/usr/bin:/bin' }, userData);
+    // In the background and hidden (-g -j): it does not take the focus. `open -W` waits for the app. An almost empty environment: nothing of this terminal may help the app.
+    app = new AppUnderTest('/usr/bin/open', ['-W', '-n', '-g', '-j', '--env', 'AIBUS_TEST_QUIET=1', '--env', `AIBUS_HOME=${home.folder}`, ...(program === null ? [] : ['--env', `AIBUS_PROGRAM=${program}`]), bundle, '--args', ...(given === undefined ? [] : [`--user-data-dir=${userData}`])], { HOME: process.env['HOME'], PATH: '/usr/bin:/bin' }, userData);
     await app.open();
   });
   after(async () => {
@@ -38,6 +41,7 @@ describe('the packaged app', { skip: process.platform === 'darwin' && fs.existsS
 
   it('finds aibus, starts it and connects', async (test) => {
     await eventually('the connection', () => app.evaluate(`!document.getElementById('shell').hidden`));
+    assert.equal(text('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(bundle, 'Contents/Info.plist')]).trim(), version);
     test.diagnostic(`connected after ${Date.now() - begin} ms, with aibus and the shell to wait for`);
     const main = processes().find(({ parent }) => parent === 1);
     assert.ok(main, 'the app is a child of launchd, as from the Finder');

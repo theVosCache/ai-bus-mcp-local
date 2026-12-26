@@ -27,7 +27,8 @@ function lastPlace(): Place {
   }
 }
 
-export function openWindow(development: boolean): BrowserWindow {
+/** `quiet`: the window is there and works, but is never on screen. */
+export function openWindow(development: boolean, quiet: boolean): BrowserWindow {
   const window = new BrowserWindow({
     ...lastPlace(),
     minWidth: 680,
@@ -46,11 +47,19 @@ export function openWindow(development: boolean): BrowserWindow {
       webviewTag: false,
       spellcheck: false,
       devTools: development,
+      // A page nobody sees is slowed down, and a test would wait for it.
+      backgroundThrottling: !quiet,
     },
   });
   keepInside(window.webContents);
   window.once('ready-to-show', () => {
-    window.show();
+    if (quiet) return;
+    // Opened hidden, as `open -j` and a login item can: the window waits until the user comes to the app.
+    if (process.platform === 'darwin' && app.isHidden()) {
+      app.once('did-become-active', () => {
+        if (!window.isDestroyed()) window.show();
+      });
+    } else window.show();
   });
   window.on('close', () => {
     try {
