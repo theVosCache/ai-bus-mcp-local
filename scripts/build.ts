@@ -11,8 +11,8 @@ const out = `${project}/out`;
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 if (release) {
-  const { name, version, description, author, type, main } = JSON.parse(fs.readFileSync('package.json', 'utf8')) as Record<string, string>;
-  fs.writeFileSync(`${project}/package.json`, `${JSON.stringify({ name, version, description, author, type, main }, null, 2)}\n`);
+  const { name, productName, version, description, author, type, main } = JSON.parse(fs.readFileSync('package.json', 'utf8')) as Record<string, string>;
+  fs.writeFileSync(`${project}/package.json`, `${JSON.stringify({ name, productName, version, description, author, type, main }, null, 2)}\n`);
 }
 fs.cpSync('ui', `${out}/ui`, { recursive: true, filter: (file) => !/\.(ts|json)$/.test(file) });
 

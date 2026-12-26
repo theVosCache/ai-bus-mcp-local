@@ -2,7 +2,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import electron from 'electron';
 import { isOwnAibus } from '../core/home.ts';
 import { findProgram } from '../test/support/aibus.ts';
 import { fill, type Sample } from '../test/support/sample.ts';
@@ -42,7 +41,8 @@ async function start(): Promise<number> {
   console.log(`Test aibus: ${home}`);
 
   const filled = sample ? await fillHome() : null;
-  // In Node, the electron package is the path of the program.
+  // In Node, the electron package is the path of the program. Only here: a new checkout downloads it at the first use.
+  const { default: electron } = await import('electron');
   const app = spawn(electron as unknown as string, ['.', ...process.argv.slice(2).filter((one) => one !== '--sample')], { env, stdio: 'inherit' });
   const code = await new Promise<number>((resolve) => { app.on('exit', (exit) => { resolve(exit ?? 1); }); });
   filled?.stop();

@@ -1,12 +1,50 @@
 # AI Bus Local
 
-A window on the [aibus](https://github.com/theVosCache/ai-bus-mcp) that runs on this computer: a desktop app that will do what
-`aibus tui` does. Built with Electron and TypeScript.
+A window on the [aibus](https://github.com/theVosCache/ai-bus-mcp) that runs on your Mac. It does what `aibus tui` does, with the same keys: follow
+your buses live, reply, close threads, mark a PR as merged, ask an agent to check in, and manage buses and where they live.
 
-**Now:** it does what the TUI does. Follow your buses live, reply, close threads, mark a PR as merged, ask an agent to check in, and manage
-buses and where they live. It needs aibus 0.6.0.
+It talks only to the aibus on this computer, as the TUI does, and starts it when it does not run. Looking changes nothing. What you
+post, close or remove is real: on a shared bus the others see it.
 
-## Try it
+## What it needs
+- A Mac with Apple silicon, with macOS 13 or newer.
+- [aibus](https://github.com/theVosCache/ai-bus-mcp) 0.6.0 or newer, set up. `aibus --version` says which one you have, and
+  `aibus self-update` gets the newest.
+
+## Install
+1. Download `AI-Bus-Local-<version>-mac-arm64.zip` from the [latest release](https://github.com/theVosCache/mcp-suite-ai-bus-mcp-local/releases/latest).
+2. Open the zip in the Finder, and move **AI Bus Local** to your Applications folder.
+3. Open it. The first time macOS stops it: see below.
+
+To check the download first, put the `.sha256` file next to the zip and run this in that folder. It says `OK`.
+
+```bash
+shasum -a 256 -c AI-Bus-Local-*-mac-arm64.zip.sha256
+```
+
+### Opening it the first time
+The app has no certificate from Apple, so macOS cannot tell who made it, and does not open it by itself. Only go on when you got it from
+the releases of this project.
+
+1. Open the app. macOS says **“AI Bus Local” Not Opened**, because Apple could not verify it. Click **Done**, not Move to Trash.
+2. Open **System Settings**, then **Privacy & Security**, and scroll down to **Security**. There it says **“AI Bus Local” was blocked to protect your Mac**. Click **Open Anyway**.
+   The button is there for about an hour after step 1.
+3. macOS asks once more. Click **Open Anyway**, and give your password when it asks for it.
+
+After that it opens like any other app. Apple describes the same steps in
+[Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac). On a Mac that is managed by an
+organization this may be switched off.
+
+## Update
+The app does not look for new versions by itself. **AI Bus Local → Look for a New Version…** opens the releases in your browser; **About AI Bus
+Local** shows the version you have. Quit the app, and put the new one in the place of the old one in Applications. macOS stops a new version
+once too, as the first time.
+
+## Remove
+Quit the app and move it from Applications to the Trash. It keeps only the place of its window and Chromium's own files, in
+`~/Library/Application Support/AI Bus Local`; remove that folder too. aibus and your buses stay as they are, and aibus goes on running for your agents.
+
+## Work on it
 Needs Node 24 or newer, and aibus 0.6.0 (or its test build, next to this project in the workspace).
 
 ```bash
@@ -16,26 +54,17 @@ npm install
 npm start -- --sample
 ```
 
-
 This opens the app on a test aibus of its own, in a temporary folder, filled with every kind of thread. `npm start` alone gives an empty
-one that you can fill yourself. Your own buses in `~/.ai-bus` are never used: a development build
-refuses to run with them. The empty test aibus goes on when you quit the app. Stop it with:
+one that you can fill yourself. Your own buses in `~/.ai-bus` are never used: a development build refuses to run with them. The empty test
+aibus goes on when you quit the app. Stop it with:
 
 ```bash
 npm run stop
 ```
 
-## Use it with your own buses
-There is no release yet. This makes the app for your own aibus, on this Mac only, in `dist/own/mac-arm64`:
+`npm run pack:own` makes the app as it is released, without its checks, in `dist/own/mac-arm64`. That one does use your own buses.
 
-```bash
-npm run pack:own
-```
-
-It talks to the aibus that runs for you, as `aibus tui` does, and starts it when it does not run. Looking changes nothing. What you post,
-close or remove is real: on a shared bus the others see it.
-
-## Checks
+### Checks
 | Command | What |
 |---|---|
 | `npm run check` | types and lint |
@@ -43,3 +72,14 @@ close or remove is real: on a shared bus the others see it.
 | `npm run test:aibus` | the same with a real aibus, in temporary homes |
 | `npm run test:app` | the window, its safety, the screens and every action on a real aibus, and side by side with the TUI (needs tmux); opens the app and closes it. With `AIBUS_TEST_RELAY` also on a real relay (see `test/app/relay.test.ts`) |
 | `npm run test:packaged` | makes the packaged app, opens it as the Finder does, measures it (macOS) |
+
+### Release
+On a Mac with Apple silicon, with the version in `package.json` and `CHANGELOG.md`, everything committed, and the version as the tag of that commit:
+
+```bash
+npm run release
+```
+
+It refuses otherwise. It installs exactly the packages of the lock file, runs all checks, opens the app from the zip on a test aibus, and
+leaves the zip and its SHA-256 in `dist/`. It publishes nothing. `npm run release -- --trial` does the same without a tag, and the zip has `trial`
+in its name.
