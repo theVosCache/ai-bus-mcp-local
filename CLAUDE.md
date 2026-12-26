@@ -11,8 +11,15 @@ test home also has a `.env` in it (`AIBUS_SETUP_EXECUTED=true`), or aibus takes 
 - Tests make a home with `temporaryHome()` and run aibus only through `test/support/aibus.ts`. A test of the guard itself gets a `HOME` of its own.
 - A development build and `npm start` / `npm run stop` refuse the user's own aibus (`core/home.ts`, which compares the folders themselves,
   not only their paths). The build also refuses a home without a `.env`.
-- Only `scripts/build.ts --release` (`npm run pack:own`) makes a build that uses the user's own aibus. Never start it without `AIBUS_HOME`:
-  that is for the user.
+- Only `scripts/build.ts --release` makes a build that uses the user's own aibus: `npm run pack:own` and `npm run release` (also with `--trial`) run it. Never
+  start such a build without `AIBUS_HOME`: that is for the user.
+
+## Never take the focus
+The user works on this Mac meanwhile (user, 2026-12-26). No automatic run, and nothing a session tries by script, shows a window or a dialog, or becomes the front app.
+- Tests start the app through `AppUnderTest`, which sets `AIBUS_TEST_QUIET=1`; set it yourself for `npm start` in a script. Focus in the page comes from
+  `Emulation.setFocusEmulationEnabled`.
+- A release build does not know that variable: open it with `open -g -j`, a test home and a `--user-data-dir` of its own.
+- `npm run test:shown` does take the focus: only the user runs it, or a session after the user agreed.
 
 ## Layout
 ```
