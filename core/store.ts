@@ -1,5 +1,6 @@
 import type { AibusEvent, Json } from './bridge.ts';
-import { list, readItem, readMessage, readRemote, readStatus, readThread, type Item, type Message, type Remote, type Status, type Thread } from './model.ts';
+import { isGone } from './errors.ts';
+import { list, readDrivers, readItem, readMessage, readRemote, readStatus, readThread, type Driver, type Item, type Message, type Remote, type Status, type Thread } from './model.ts';
 import { dayBack } from './times.ts';
 
 /** A call to aibus; it rejects with an error that has aibus's `code`. */
@@ -68,6 +69,7 @@ export class Store {
   /** Counts the connections: what fails on an old one says nothing about the new one. */
   #times = 0;
   #drivers: Json | null = null;
+  #refreshed: (() => void)[] = [];
 
   constructor(call: Call, { now = Date.now, settle = 20, retryAfter = 5000 }: { now?: () => number; settle?: number; retryAfter?: number } = {}) {
     this.#call = call;
@@ -90,6 +92,11 @@ export class Store {
     this.#wanted = nothing();
     if (this.#timer !== null) clearTimeout(this.#timer);
     this.#timer = null;
+    this.#tellRefreshed();
+  }
+
+  #tellRefreshed(): void {
+    for (const done of this.#refreshed.splice(0)) done();
   }
 
   /** What is on screen changed. */
@@ -163,6 +170,8 @@ export class Store {
     const wanted = this.#wanted;
     const times = this.#times;
     this.#wanted = nothing();
+    const refreshed = this.#refreshed;
+    this.#refreshed = [];
     // Only what is on screen and shows a message that waited; looked at now, because it may have been loading when aibus said it.
     for (const bus of wanted.synced) {
       const waits = (messages: Message[] | undefined): boolean => messages?.some((message) => message.bus === bus && message.remote === 'pending') === true;
@@ -200,12 +209,14 @@ export class Store {
     ]);
 
     this.#busy = false;
+    // After the page is drawn again, or when there is nothing to wait for anymore.
+    queueMicrotask(() => { for (const done of refreshed) done(); });
     if (times !== this.#times) {
       // Connected again while this ran: what went wrong is of the old connection, and everything is wanted already.
       this.#soon(0);
       return;
     }
-    if (failed.some((error) => codeOf(error) === 'not_connected')) {
+    if (failed.some((error) => isGone(codeOf(error)))) {
       // The link says when it is back; then everything is loaded.
       this.#wanted = nothing();
       return;
@@ -215,6 +226,29 @@ export class Store {
     this.onChange();
     if (failed.length > 0) this.#soon(this.#retryAfter);
     else if (this.#isWanted()) this.#soon(this.#settle);
+  }
+
+  /** Loads the status and the buses again now, and is done when that is done. */
+  async refresh(): Promise<void> {
+    if (!this.#connected) return;
+    this.#wanted.status = true;
+    for (const name of this.data.items.keys()) this.#wanted.lists.add(name);
+    this.#wanted.thread = this.#wanted.history = true;
+    const done = new Promise<void>((resolve) => { this.#refreshed.push(resolve); });
+    this.#soon(0);
+    await done;
+  }
+
+  /** The kinds of remotes there are, with what they ask for. */
+  async drivers(): Promise<Driver[]> {
+    this.#drivers ??= await this.#call('remote.drivers', {});
+    return readDrivers(this.#drivers);
+  }
+
+  /** Asks a bus's remote again who the user is there; null when nobody looks at that bus anymore. */
+  async checkRemote(bus: string): Promise<Data['remote']> {
+    await this.#loadRemote(bus);
+    return this.data.remote?.bus === bus ? this.data.remote : null;
   }
 
   #isWanted(): boolean {
@@ -288,7 +322,7 @@ export class Store {
       this.#drivers ??= await this.#call('remote.drivers', {});
       found = { bus, remote: readRemote(await this.#call('bus.remote', { bus }), driver, this.#drivers), error: null };
     } catch (error) {
-      if (codeOf(error) === 'not_connected') return;
+      if (isGone(codeOf(error))) return;
       found = { bus, remote: null, error: said(error) };
     }
     if (this.#view.remote !== bus) return;

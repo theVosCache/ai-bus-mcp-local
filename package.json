@@ -15,12 +15,13 @@
     "lint": "eslint .",
     "test": "node --test 'test/core/*.test.ts'",
     "test:aibus": "node --test 'test/aibus/*.test.ts'",
-    "test:app": "npm run build && node --test --test-concurrency=1 test/app/window.test.ts test/app/screens.test.ts test/app/tui.test.ts",
+    "test:app": "npm run build && node --test --test-concurrency=1 test/app/window.test.ts test/app/screens.test.ts test/app/actions.test.ts test/app/tui.test.ts test/app/relay.test.ts",
     "test:packaged": "npm run pack && node --test test/app/packaged.test.ts",
     "build": "node scripts/build.ts",
     "start": "npm run build && node scripts/start.ts",
     "stop": "node scripts/start.ts stop",
-    "pack": "npm run build && electron-builder --dir"
+    "pack": "npm run build && electron-builder --dir",
+    "pack:own": "node scripts/build.ts --release && electron-builder --dir -c.directories.output=dist/own && npm run build"
   },
   "build": {
     "appId": "nl.thevoscache.aibuslocal",

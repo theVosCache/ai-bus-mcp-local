@@ -66,7 +66,7 @@ describe('Connection', () => {
     const slow = connection.call('slow');
     await until('aibus has the request', () => aibus.asked.length === 1);
     for (const socket of aibus.sockets) socket.destroy();
-    await assert.rejects(slow, { code: 'not_connected' });
+    await assert.rejects(slow, { code: 'lost' });
     await assert.rejects(connection.call('status'), { code: 'not_connected' });
     assert.equal(closed, 1);
   });

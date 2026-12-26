@@ -16,6 +16,8 @@ export class FakeRelay {
   readonly standards = new Map<string, number>();
   /** Buses for which it does not answer. */
   readonly silent = new Set<string>();
+  /** Refuses every new message for good, with this reason. */
+  refuse: string | null = null;
   /** How long it takes to answer, in milliseconds. */
   delay = 0;
   readonly token = 'fake-token-1234';
@@ -64,6 +66,7 @@ export class FakeRelay {
     const { text, client_ref } = JSON.parse(body) as { text: string; client_ref: string };
     const known = all.find(({ ref }) => ref === client_ref);
     if (known !== undefined) return [201, { data: known }];
+    if (this.refuse !== null) return [422, { code: 'not_standard', message: 'Refused.', problems: [this.refuse] }];
     const id = / - (TK-[A-Z0-9]{6})(?: - ABMS V\d)?$/.exec(text)?.[1];
     if (text.startsWith('🤖 CLAIM') && id !== undefined && all.some((one) => one.id === id && one.text.startsWith('🤖 CLAIM'))) {
       return [422, { code: 'not_standard', message: 'Refused.', problems: ['This task is already claimed by codex@anna.'] }];

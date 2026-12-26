@@ -19,7 +19,7 @@ export type LinkState =
 /** What a call gives back. An error keeps its code and problems, which an Error loses on its way to the page. */
 export type CallAnswer = { ok: true; result: Json } | { ok: false; error: { code: string; message: string; problems: string[] } };
 
-export type MenuChoice = 'open' | 'closed' | 'agents' | 'history' | 'buses' | 'next-bus' | 'earlier' | 'later' | 'keys';
+export type MenuChoice = 'open' | 'closed' | 'agents' | 'history' | 'buses' | 'next-bus' | 'earlier' | 'later' | 'keys' | 'sync' | 'restart' | 'add-bus';
 
 /** All a page gets: `window.aibus`. */
 export interface Bridge {

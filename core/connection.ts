@@ -1,6 +1,6 @@
 import net from 'node:net';
 import type { AibusEvent, Json } from './bridge.ts';
-import { AibusError, NOT_CONNECTED, TIMEOUT } from './errors.ts';
+import { AibusError, LOST, NOT_CONNECTED, TIMEOUT } from './errors.ts';
 import { LineReader } from './lines.ts';
 
 interface Waiting {
@@ -117,7 +117,7 @@ export class Connection {
     this.#closed = true;
     for (const { reject, timer } of this.#waiting.values()) {
       clearTimeout(timer);
-      reject(new AibusError(NOT_CONNECTED, 'aibus stopped before it answered.'));
+      reject(new AibusError(LOST, 'aibus stopped before it answered.'));
     }
     this.#waiting.clear();
     this.onClose();

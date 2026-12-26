@@ -136,7 +136,7 @@ describe('the lists', () => {
 
   it('reads the settings of a remote with their names, and survives an answer that makes no sense', () => {
     const drivers = { drivers: [{ name: 'relay', settings: [{ key: 'url', label: 'URL' }, { key: 'token', label: 'Token' }, { key: 'ca_file', label: 'CA file' }] }] };
-    assert.deepEqual(readRemote({ settings: { token: '…3uFo', url: 'https://relay.example.com', odd: 'x' }, name: 'Tester', handle: 'tester', warnings: ['Careful.'] }, 'relay', drivers), { settings: [{ label: 'URL', value: 'https://relay.example.com' }, { label: 'Token', value: '…3uFo' }, { label: 'odd', value: 'x' }], name: 'Tester', handle: 'tester', warnings: ['Careful.'] });
+    assert.deepEqual(readRemote({ settings: { token: '…3uFo', url: 'https://relay.example.com', odd: 'x' }, name: 'Tester', handle: 'tester', warnings: ['Careful.'] }, 'relay', drivers), { settings: [{ key: 'url', label: 'URL', value: 'https://relay.example.com' }, { key: 'token', label: 'Token', value: '…3uFo' }, { key: 'odd', label: 'odd', value: 'x' }], name: 'Tester', handle: 'tester', warnings: ['Careful.'], waiting: false });
     assert.deepEqual(readStatus({ buses: 'x', watchers: [null, 3], sessions: {} }).watchers.length, 2);
     assert.equal(readItem({ places: 'x', tldr: { a: 1 } }).tldr, '');
   });
@@ -507,7 +507,7 @@ describe('Store', () => {
     assert.ok(!slow.data.remote);
     answer();
     await settled();
-    assert.deepEqual(slow.data.remote, { bus: 'team', remote: { settings: [], name: 'Tester', handle: '', warnings: [] }, error: null });
+    assert.deepEqual(slow.data.remote, { bus: 'team', remote: { settings: [], name: 'Tester', handle: '', warnings: [], waiting: false }, error: null });
   });
 });
 

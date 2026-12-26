@@ -102,6 +102,7 @@ function menu(choose: (choice: MenuChoice) => void): MenuItemConstructorOptions[
         item('Earlier Day', 'earlier', 'CmdOrCtrl+['), item('Later Day', 'later', 'CmdOrCtrl+]'),
       ],
     },
+    { label: 'Bus', submenu: [item('Add a Bus…', 'add-bus', 'CmdOrCtrl+N'), { type: 'separator' }, item('Sync Now', 'sync', 'CmdOrCtrl+Shift+S'), item('Restart aibus…', 'restart')] },
     {
       label: 'View',
       submenu: [...(DEVELOPMENT ? [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }] as const : []), { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }],
