@@ -14,7 +14,7 @@ export function connectBridge(link: Link, page: () => WebContents | null): void 
     try {
       if (!ours(event)) throw new AibusError('not_allowed', 'This page may not talk to aibus.');
       const call = checkCall(method, params);
-      return { ok: true, result: await link.call(call.method, call.params) };
+      return { ok: true, result: await link.call(call.method, call.params, call.timeout) };
     } catch (error) {
       return { ok: false, error: error instanceof AibusError ? { code: error.code, message: error.message, problems: error.problems } : { code: 'internal', message: 'The app made a mistake.', problems: [] } };
     }

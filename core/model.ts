@@ -81,10 +81,19 @@ export interface Status {
 
 /** A bus's remote, as `bus.remote` gives it after asking the remote itself. */
 export interface Remote {
-  settings: { label: string; value: string }[];
+  settings: { key: string; label: string; value: string }[];
   name: string;
   handle: string;
   warnings: string[];
+  /** An agent added it, and an agent never gives a secret: it waits for the user's token. */
+  waiting: boolean;
+}
+
+/** A kind of remote, with the settings it asks for. */
+export interface Driver {
+  name: string;
+  description: string;
+  settings: { key: string; label: string; description: string; required: boolean; secret: boolean }[];
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
@@ -153,6 +162,12 @@ export function readStatus(json: Json): Status {
   };
 }
 
+export const readDrivers = (json: Json): Driver[] => list(json['drivers']).map((driver) => ({
+  name: text(driver['name']),
+  description: text(driver['description']),
+  settings: list(driver['settings']).map((one) => ({ key: text(one['key']), label: text(one['label']) || text(one['key']), description: text(one['description']), required: one['required'] !== false, secret: one['secret'] === true })),
+}));
+
 /** `drivers` is the answer of `remote.drivers`: it has the names of the settings. */
 export function readRemote(json: Json, driver: string | null, drivers: Json): Remote {
   const settings = object(json['settings']);
@@ -161,10 +176,12 @@ export function readRemote(json: Json, driver: string | null, drivers: Json): Re
   return {
     settings: [...new Set([...labels.keys(), ...Object.keys(settings)])].flatMap((key) => {
       const value = text(settings[key]);
-      return value === '' ? [] : [{ label: labels.get(key) ?? key, value }];
+      return value === '' ? [] : [{ key, label: labels.get(key) ?? key, value }];
     }),
     name: text(json['name']),
     handle: text(json['handle']),
-    warnings: texts(json['warnings']),
+    // The note of one that waits is written for an agent.
+    warnings: json['waiting'] === true ? [] : texts(json['warnings']),
+    waiting: json['waiting'] === true,
   };
 }

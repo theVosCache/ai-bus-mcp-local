@@ -29,6 +29,8 @@
   <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
 </svg>
 <div class="window-bar" aria-hidden="true"></div>
 <div class="auth" id="start-screen"><main class="auth-card" id="start" aria-live="polite">
@@ -88,8 +90,15 @@
   <main><div class="dragbar" aria-hidden="true"></div><div id="view"></div></main>
 </div>
 <dialog class="modal" id="keys" aria-labelledby="keys-title"><div class="card">
-  <div class="card-head"><div><h2 id="keys-title">Keyboard</h2><p>The keys of <code>aibus tui</code>, for reading.</p></div><button class="btn ghost sm" data-a="close-keys" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="card-head"><div><h2 id="keys-title">Keyboard</h2><p>The keys of <code>aibus tui</code>.</p></div><button class="btn ghost sm" data-a="close-dialog" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="keylist" id="keylist"></div>
 </div></dialog>
+<dialog class="modal" id="service" aria-labelledby="service-title"><div class="card">
+  <div class="card-head"><h2 id="service-title">aibus on this computer</h2><button class="btn ghost sm" data-a="close-dialog" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="card-pad" id="service-body"></div>
+</div></dialog>
+<dialog class="modal" id="ask" aria-labelledby="ask-title" aria-describedby="ask-text"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="notice callout danger" id="notice" role="alert" hidden><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg><span id="notice-text"></span><button class="btn ghost sm" data-a="close-notice" aria-label="Close this message"><svg class="i sm" aria-hidden="true"><use href="#i-x"/></svg></button></div>
 </body>
 </html>

@@ -154,9 +154,28 @@ describe('startAibus', () => {
 
 describe('checkCall', () => {
   it('lets only the calls on the list through, with only their own params', () => {
-    assert.deepEqual(checkCall('status', {}), { method: 'status', params: {} });
-    for (const [method, params] of [['server.stop', {}], ['bus.remove', { name: 'x' }], ['constructor', {}], ['__proto__', {}], [7, {}], ['status', { x: 1 }], ['status', null], ['status', []]] as const) {
-      assert.throws(() => checkCall(method, params), { code: 'not_allowed' });
+    assert.deepEqual(checkCall('status', {}), { method: 'status', params: {}, timeout: 15_000 });
+    assert.deepEqual(checkCall('bus.add', { name: 'team', remote: 'relay', settings: { url: 'x' } }), { method: 'bus.add', params: { name: 'team', remote: 'relay', settings: { url: 'x' } }, timeout: 30_000 });
+    for (const [method, params] of [
+      ['service.stop', {}], ['session.open', { agent: 'claude@tester' }], ['watch', { bus: 'local' }], ['constructor', {}], ['__proto__', {}], [7, {}], ['status', { x: 1 }], ['status', null], ['status', []],
+      ['message.list', {}], ['message.list', { bus: 1 }], ['history', { limit: -1 }], ['bus.remove', {}], ['bus.remove', { name: '' }], ['prune', {}], ['prune', { days: 0, dry_run: false }], ['bus.remote.set', { bus: 'team', settings: { url: 'https://x' } }], ['bus.remote.set', { bus: 'team', settings: { url: 'https://x', token: '' } }],
+      ['bus.remote.set', { bus: 'team', settings: { token: 1 } }], ['bus.remote.set', { bus: 'team', settings: ['x'] }], ['bus.remote.set', { bus: 'team', constructor: 'x', settings: {} }],
+    ] as const) {
+      assert.throws(() => checkCall(method, params), { code: 'not_allowed' }, JSON.stringify([method, params]));
     }
+  });
+
+  it('lets a page post a remark or ask for a check in, and nothing that hands out work', () => {
+    const to = { bus: 'local', id: 'TK-A1B2C3', tldr: 'Hello' };
+    assert.equal(checkCall('message.reply', { ...to, type: 'FYI' }).method, 'message.reply');
+    assert.equal(checkCall('message.post', { bus: 'local', type: 'CHECK IN REQUEST', to: 'claude@tester' }).method, 'message.post');
+    for (const type of ['CLAIM', 'DONE', 'ANSWER', 'MERGED', undefined]) assert.throws(() => checkCall('message.reply', { ...to, ...(type === undefined ? {} : { type }) }), { code: 'not_allowed' });
+    for (const type of ['TASK', 'ASK', 'PR', 'FYI']) assert.throws(() => checkCall('message.post', { bus: 'local', type, to: 'claude@tester' }), { code: 'not_allowed' });
+    assert.throws(() => checkCall('message.post', { bus: 'local', type: 'CHECK IN REQUEST', to: 'claude@tester', body: 'Do this' }), { code: 'not_allowed' });
+  });
+
+  it('never says a value: it can be a token', () => {
+    assert.throws(() => checkCall('bus.remote.set', { bus: 'team', settings: { token: ['secret-value'] } }), (error: Error) => !error.message.includes('secret-value'));
+    assert.throws(() => checkCall('bus.add', { name: 'x', token: 'secret-value' }), (error: Error) => error.message.includes('token') && !error.message.includes('secret-value'));
   });
 });

@@ -56,7 +56,7 @@ describe('the window', () => {
   });
 
   it('refuses a call that is not on the list, before aibus sees it', async () => {
-    for (const call of [`'server.stop'`, `'bus.remove', { name: 'local' }`, `'status', { x: 1 }`, `'constructor'`]) {
+    for (const call of [`'service.stop'`, `'message.post', { bus: 'local', type: 'TASK', to: 'claude@tester' }`, `'status', { x: 1 }`, `'constructor'`]) {
       const answer = (await app.evaluate(`window.aibus.call(${call})`)) as { ok: boolean; error: { code: string } };
       assert.equal(answer.ok, false);
       assert.equal(answer.error.code, 'not_allowed');

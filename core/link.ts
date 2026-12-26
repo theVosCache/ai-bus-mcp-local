@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { AibusEvent, Json, LinkState } from './bridge.ts';
 import { Connection } from './connection.ts';
-import { AibusError, NOT_CONNECTED } from './errors.ts';
+import { AibusError, isGone, NOT_CONNECTED } from './errors.ts';
 import type { Home } from './home.ts';
 import { findPrograms, type Programs } from './programs.ts';
 import { startAibus, type Started } from './starter.ts';
@@ -208,7 +208,7 @@ export class Link {
       return { connection, version };
     } catch (error) {
       connection.close();
-      if (error instanceof AibusError && error.code === NOT_CONNECTED) return null; // it stopped just now
+      if (error instanceof AibusError && isGone(error.code)) return null; // it stopped just now
       if (error instanceof AibusError && error.code === 'invalid') {
         const speaks = Number(/speaks API version (\d+)/.exec(error.message)?.[1] ?? 0);
         throw new Problem(speaks > API ? { at: 'problem', reason: 'newer' } : { at: 'problem', reason: 'old', needs: this.#options.minVersion });

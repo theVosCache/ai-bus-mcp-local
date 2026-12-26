@@ -21,8 +21,12 @@
 .service-tile{cursor:default}
 table.history td{vertical-align:top} table.history td:not(.what){white-space:nowrap}
 
-dialog.modal{width:auto;max-width:none;height:auto;max-height:none;border:0;color:inherit;background:none;padding:16px;margin:auto}
+dialog.modal{width:fit-content;max-width:none;height:fit-content;max-height:100vh;overflow:auto;border:0;color:inherit;background:none;padding:16px;margin:auto}
 dialog.modal[open]{display:block} dialog.modal::backdrop{background:rgba(2,6,23,.7)} dialog.modal .card{width:min(460px,calc(100vw - 32px))}
 
 @media (max-width:1100px){ .service-tile{display:flex} }
 @media (max-width:870px){ table.history td:not(.what){white-space:normal} td.what{text-align:left!important} .id{display:inline;margin-left:8px} }
+.service-tile:not(.off){cursor:pointer}
+#service-body p{margin:4px 0 16px 15px;color:var(--faint);font-size:13px} #service-body .live{font:500 14px var(--sans);color:var(--text)}
+.notice{overflow-wrap:anywhere} .notice span{min-width:0}
+td.act{white-space:nowrap}

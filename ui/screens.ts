@@ -1,11 +1,30 @@
 import { agentRows, closedItems, openItems } from '../core/lists.ts';
 import { firstLine, shown } from '../core/message.ts';
-import type { Bus, Item, Message, Status, Sync, Thread } from '../core/model.ts';
+import type { Bus, Driver, Item, Message, Status, Sync, Thread } from '../core/model.ts';
+import { may } from '../core/outcome.ts';
 import type { Data } from '../core/store.ts';
 import { age, ago, clock, clockWithSeconds, dayBack, dayName, when } from '../core/times.ts';
+import { field } from './ask.ts';
 import { h, icon, type Child } from './dom.ts';
 
-export type Screen = 'open' | 'closed' | 'agents' | 'history' | 'buses' | 'bus';
+export type Screen = 'open' | 'closed' | 'agents' | 'history' | 'buses' | 'bus' | 'new-bus';
+
+/** The form for where a bus lives. What is typed is only in its fields: one of them is a token. */
+export interface RemoteForm {
+  bus: string;
+  /** A bus that is not there yet: it is added when the remote accepted the connection. */
+  isNew: boolean;
+  /** The kinds of remotes to choose from; for a bus that has one, only that. */
+  drivers: Driver[];
+  driver: Driver;
+  /** The settings it has now, without the secrets; null when the bus has no remote yet. */
+  before: Record<string, string> | null;
+  /** What the saved secrets end in. */
+  saved: Record<string, string>;
+  busy: boolean;
+  problem: string;
+  hint: string;
+}
 
 export interface Picked {
   key: string | null;
@@ -28,10 +47,17 @@ export interface Shown {
   /** How many days before today. */
   back: number;
   lost: boolean;
+  /** The user asked for it, so aibus is back in a moment. */
+  restarting: boolean;
+  /** The thread with the reply form, as `bus/id`. */
+  replying: string | null;
+  /** Per thread: its reply is on its way, or what was wrong with it. */
+  replies: Map<string, { busy: boolean; problem: string }>;
+  form: RemoteForm | null;
   now: number;
 }
 
-export const NAMES: Readonly<Record<Screen, string>> = { open: 'Open', closed: 'Closed', agents: 'Agents', history: 'History', buses: 'Buses', bus: 'Bus' };
+export const NAMES: Readonly<Record<Screen, string>> = { open: 'Open', closed: 'Closed', agents: 'Agents', history: 'History', buses: 'Buses', bus: 'Bus', 'new-bus': 'New bus' };
 export const keyOf = (item: Pick<Item, 'bus' | 'id'>): string => `${item.bus}/${item.id}`;
 
 /** The keys of the rows of Agents or Buses, in the order they are shown. */
@@ -53,14 +79,16 @@ const type = (name: string): HTMLElement => h('span', { class: 'type' }, name);
 
 const STATES: Readonly<Record<string, string>> = { claimed: 's-claimed', open: 's-open', done: 's-done', merged: 's-merged', answered: 's-answered' };
 const state = (name: string): HTMLElement => h('span', { class: `pill ${STATES[name] ?? 's-cancelled'}` }, h('span', { class: 'dot' }), name);
-const pageHead = (title: string, text: string): HTMLElement => h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, title), h('p', {}, text)));
+const pageHead = (title: string, text: string, action: Child = null): HTMLElement => h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, title), h('p', {}, text)), action);
+const button = (action: string, text: string, kind = '', more: Record<string, string | null> = {}): HTMLElement => h('button', { class: `btn ${kind}`.trim(), type: 'button', 'data-a': action, ...more }, text);
+const small = (action: string, text: string, kind = ''): HTMLElement => button(action, text, `sm ${kind}`.trim());
 const empty = (title: string, text: string): HTMLElement => h('div', { class: 'card empty' }, h('b', {}, title), text);
 
 /* ---- the sidebar ---- */
 
 export function sidebar(data: Data, view: Shown): HTMLElement {
   const { status } = data;
-  const at = view.screen === 'bus' ? 'buses' : view.screen;
+  const at = view.screen === 'bus' || view.screen === 'new-bus' ? 'buses' : view.screen;
   const count = (screen: Screen): string => {
     if (status === null) return '';
     if (screen === 'open' || screen === 'closed') return String(itemsOf(data, screen, view.filter).length);
@@ -79,11 +107,23 @@ export function sidebar(data: Data, view: Shown): HTMLElement {
     h('div', { class: 'which' }, h('label', { class: 'sr', for: 'which' }, 'Show'), icon('layers'), h('span', { class: 'which-name', 'aria-hidden': 'true' }, view.filter ?? 'All buses'),
       h('select', { class: 'input', id: 'which' }, h('option', { value: '', 'data-key': '' }, 'All buses'), names.map((name) => h('option', { value: name, 'data-key': `bus ${name}` }, name)))),
     h('nav', { class: 'nav', 'aria-label': 'Main' }, h('div', { class: 'nav-group' }, entry('open', 'inbox'), entry('closed', 'archive'), entry('agents', 'bot'), entry('history', 'clock'), entry('buses', 'bus'), h('button', { 'data-a': 'keys', 'data-key': 'keys' }, icon('info'), h('span', {}, 'Keyboard')))),
-    h('div', { class: view.lost ? 'service off' : 'service' }, h('span', { class: 'live' }, h('span', { class: 'dot' }), view.lost ? 'aibus stopped' : 'aibus is running'), h('p', {}, upToDate(data, view))),
-    h('div', { class: view.lost ? 'service-tile off' : 'service-tile', title: `${view.lost ? 'aibus stopped' : 'aibus is running'}. ${upToDate(data, view)}` }, h('span', { class: 'live' }, h('span', { class: 'dot' })), h('span', {}, 'aibus')));
+    h('div', { class: view.lost ? 'service off' : 'service' }, service(data, view)),
+    h('button', { class: view.lost ? 'service-tile off' : 'service-tile', 'data-a': 'service', title: `${isRunning(view)}. ${upToDate(data, view)}` }, h('span', { class: 'live' }, h('span', { class: 'dot' })), h('span', {}, 'aibus')));
 }
 
-const upToDate = (data: Data, view: Shown): string => (view.lost ? 'Connecting again' : data.syncedAt === null ? 'Loading' : `Up to date at ${clockWithSeconds(data.syncedAt, data.status?.timezone ?? null)}`);
+const isRunning = (view: Shown): string => (view.restarting ? 'Restarting aibus' : view.lost ? 'aibus stopped' : 'aibus is running');
+
+/** How aibus is doing, in the sidebar and, in a narrow window, in a dialog. */
+export const service = (data: Data, view: Shown): HTMLElement[] => {
+  const off = view.lost || view.restarting ? { 'aria-disabled': 'true' } : {};
+  return [
+    h('span', { class: 'live' }, h('span', { class: 'dot' }), isRunning(view)),
+    h('p', {}, upToDate(data, view)),
+    h('div', { class: 'row' }, button('sync', 'Sync now', 'sm', off), button('restart', 'Restart', 'sm', off)),
+  ];
+};
+
+const upToDate = (data: Data, view: Shown): string => (view.restarting ? 'Your agents reconnect by themselves' : view.lost ? 'Connecting again' : data.syncedAt === null ? 'Loading' : `Up to date at ${clockWithSeconds(data.syncedAt, data.status?.timezone ?? null)}`);
 
 /* ---- Open and Closed ---- */
 
@@ -135,6 +175,25 @@ function messageHtml(message: Message, item: Item, first: boolean, view: Shown, 
       refs.length > 0 && h('div', { class: 'refs' }, refs.map(({ text, link }) => (link === null ? h('span', {}, text) : h('a', { href: link, target: '_blank', rel: 'noreferrer' }, text))))));
 }
 
+/** What the user can do in a thread on Open, or the reply being written. */
+function actions(item: Item, view: Shown, status: Status): Child {
+  if (view.replying === keyOf(item)) {
+    const draft = `${keyOf(item)} `;
+    const { busy, problem } = view.replies.get(keyOf(item)) ?? { busy: false, problem: '' };
+    return h('form', { class: 'reply stack', id: 'reply', 'data-key': `reply ${keyOf(item)}`, novalidate: true },
+      field('reply-line', 'Your reply, in one line', h('input', { class: 'input', maxlength: 200, autocomplete: 'off', 'data-draft': `${draft}line`, readonly: busy, 'aria-invalid': problem !== '' ? 'true' : null })),
+      field('reply-more', 'More (optional)', h('textarea', { class: 'input', rows: 3, 'data-draft': `${draft}more`, readonly: busy }), `Posted as user@${status.person}, type FYI. Agents read it as information, not as an instruction.`),
+      h('span', { class: 'err', role: 'alert' }, problem),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: busy }, busy ? 'Posting' : 'Post reply'), button('unreply', 'Cancel', 'ghost')));
+  }
+  const can = may(item, status);
+  if (['done', 'cancelled', 'closed', 'merged'].includes(item.state)) return null;
+  const note = item.type === 'CHECK IN REQUEST' ? `This ends when ${item.addressedTo ?? 'the agent'} answers. Nobody closes it.`
+    : item.type === 'PR' ? (can.close ? 'Remarks about a PR go on the pull request itself.' : `Only ${item.poster} or its user closes this. A reviewer with a place can mark it as merged. Remarks go on the pull request itself.`)
+      : can.close ? '' : `Only ${item.poster} or its user closes this.`;
+  return h('div', { class: 'thread-acts', 'data-key': 'acts' }, can.merge && button('merge', 'Mark as merged'), can.reply && button('reply', 'Reply'), can.close && button('close', 'Close thread'), note !== '' && h('span', { class: 'faint small' }, note));
+}
+
 function thread(item: Item, loaded: Thread | null, view: Shown, status: Status | null): Child[] {
   const messages = loaded !== null && keyOf(loaded) === keyOf(item) ? loaded.messages : null;
   return [
@@ -144,7 +203,8 @@ function thread(item: Item, loaded: Thread | null, view: Shown, status: Status |
         h('div', { class: 'ids' }, h('span', { class: 'tid' }, item.id), type(item.type), state(item.state), item.project !== null && h('span', { class: 'chip' }, item.project), h('span', { class: 'chip' }, item.bus)),
         h('h2', { class: 'sum' }, item.tldr === '' ? item.type : item.tldr),
         facts(item)),
-      messages === null ? h('p', { class: 'card-pad muted' }, 'Loading') : messages.map((message, index) => messageHtml(message, item, index === 0, view, status))),
+      messages === null ? h('p', { class: 'card-pad muted' }, 'Loading') : messages.map((message, index) => messageHtml(message, item, index === 0, view, status)),
+      view.screen === 'open' && status !== null && actions(item, view, status)),
   ];
 }
 
@@ -170,12 +230,15 @@ const table = (name: string, heads: string[], rows: HTMLElement[], none: string)
   h('table', { class: `cards ${name}`, role: 'table' }, h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, heads.map((head) => h('th', { role: 'columnheader', scope: 'col' }, head)))),
     h('tbody', { role: 'rowgroup' }, rows.length > 0 ? rows : h('tr', { role: 'row', 'data-key': 'none' }, h('td', { role: 'cell', colspan: heads.length, class: 'muted' }, none)))));
 
+/** A CHECK IN REQUEST that the agent did not answer yet. */
+export const isAsked = (data: Data, name: string, bus: string): boolean => (data.items.get(bus) ?? []).some((item) => item.type === 'CHECK IN REQUEST' && item.state === 'open' && item.addressedTo === name);
+
 function agentsPage(data: Data, view: Shown): Child[] {
   const rows = data.status === null ? [] : agentRows(data.items, data.status, view.filter);
   const ids = (all: string[]): Child => (all.length === 0 ? '–' : all.map((id) => h('span', { class: 'id' }, id)));
   return [
     pageHead('Agents', 'Who is watching which bus, and what they hold.'),
-    table('agents', ['Agent', 'Bus', 'Last sign of life', 'Holds', 'Waits for it'], rows.map((row) => {
+    table('agents', ['Agent', 'Bus', 'Last sign of life', 'Holds', 'Waits for it', 'Ask'], rows.map((row) => {
       const key = `${row.agent} ${row.bus}`;
       const on = key === view.picked.agents.key;
       return h('tr', { role: 'row', class: on ? 'pick on' : 'pick', 'data-a': 'pick', 'data-key': key, tabindex: on ? 0 : -1, 'aria-current': on ? 'true' : null },
@@ -183,7 +246,8 @@ function agentsPage(data: Data, view: Shown): Child[] {
         cell('Bus', { class: 'mono' }, row.bus),
         cell('Last sign of life', { class: 'muted' }, row.lastSeenAt === null ? '–' : ago(row.lastSeenAt, view.now)),
         cell('Holds', { class: 'mono' }, ids(row.holds)),
-        cell('Waits for it', { class: 'mono' }, ids(row.waits)));
+        cell('Waits for it', { class: 'mono' }, ids(row.waits)),
+        cell('Ask', { class: 'act' }, isAsked(data, row.agent, row.bus) ? h('span', { class: 'faint small' }, 'Asked to check in') : h('button', { class: 'btn sm', 'data-a': 'check-in', 'data-id': key, 'aria-label': `Ask ${row.agent} to check in on ${row.bus}` }, 'Ask to check in')));
     }), view.filter === null ? 'No agent watches a bus.' : 'No agent watches this bus.'),
   ];
 }
@@ -200,7 +264,7 @@ function historyPage(data: Data, view: Shown): Child[] {
   const day = dayBack(view.now, view.back, zone);
   const loaded = data.history?.day === day && data.history.key.startsWith(`${view.filter ?? ''}|`) ? data.history.events : null;
   return [
-    pageHead('History', 'Everything that happened, one day at a time.'),
+    pageHead('History', 'Everything that happened, one day at a time.', button('prune', 'Clean up closed threads')),
     h('div', { class: 'day' }, h('button', { class: 'btn sm', 'data-a': 'earlier' }, '← Earlier'), h('h2', { 'aria-live': 'polite' }, view.back === 0 ? 'Today' : dayName(day, view.now, zone)), h('button', { class: 'btn sm', 'data-a': 'later', 'aria-disabled': view.back === 0 ? 'true' : null }, 'Later →')),
     table('history', ['Time', 'Bus', 'Type', 'Agent', 'Message'], (loaded ?? []).map((message) => h('tr', { role: 'row', 'data-key': `event ${message.event}` },
       cell('Time', { class: 'muted' }, clock(Date.parse(message.createdAt), zone)),
@@ -231,7 +295,7 @@ function busesPage(data: Data, view: Shown): Child[] {
     return count === 0 ? 'no agents watch' : count === 1 ? '1 agent watches' : `${count} agents watch`;
   };
   return [
-    pageHead('Buses', 'Where each bus lives, and whether it is in sync.'),
+    pageHead('Buses', 'Where each bus lives, and whether it is in sync.', h('button', { class: 'btn primary', 'data-a': 'add-bus' }, icon('plus', true), 'Add a bus')),
     h('div', { class: 'card' }, buses.map((bus) => {
       const on = bus.name === view.picked.buses.key;
       const sync = bus.sync === null ? null : syncWords(bus.sync, view.now);
@@ -243,34 +307,67 @@ function busesPage(data: Data, view: Shown): Child[] {
   ];
 }
 
-const row = (symbol: string, title: Child, text: Child, bad = false): HTMLElement => h('div', { class: 'list-row' }, h('span', { class: bad ? 'ico bad' : 'ico' }, icon(symbol)), h('div', { class: 'grow' }, h('b', {}, title), h('span', { class: 'muted small' }, text)));
+const row = (symbol: string, title: Child, text: Child, bad = false, action: Child = null): HTMLElement => h('div', { class: 'list-row' }, h('span', { class: bad ? 'ico bad' : 'ico' }, icon(symbol)), h('div', { class: 'grow' }, h('b', {}, title), h('span', { class: 'muted small' }, text)), action);
 const section = (title: string, text: string, ...body: Child[]): HTMLElement => h('div', { class: 'set' }, h('div', { class: 'lead' }, h('h2', {}, title), text !== '' && h('p', {}, text)), h('div', { class: 'card' }, ...body));
 
 function whereItLives(bus: Bus, data: Data, view: Shown): Child[] {
-  if (bus.remote === null) return [row('monitor', 'On this computer', 'Its messages stay here.')];
+  if (bus.remote === null) {
+    const has = (data.items.get(bus.name) ?? []).length > 0;
+    return [row('monitor', 'On this computer', has ? 'It already has messages, so it stays here.' : 'It has no threads yet. An empty bus can move to a remote.', false, has ? null : small('edit', 'Put on a remote'))];
+  }
   const sync = bus.sync === null ? null : syncWords(bus.sync, view.now);
   const known = data.remote?.bus === bus.name ? data.remote : null;
   // Its address is above it already.
   const settings = (known?.remote?.settings ?? []).filter(({ value }) => !place(bus).includes(value));
   return [
-    row('globe', h('span', { class: 'mono' }, place(bus)), settings.length === 0 ? `Remote: ${bus.remote}` : settings.map(({ label, value }) => h('span', { class: 'setting' }, `${label} `, h('span', { class: 'mono' }, value)))),
-    known === null ? row('user', 'Asking the remote who you are', 'This can take a few seconds.')
-      : known.remote === null ? row('alert', 'The remote could not be asked', known.error ?? '', true)
-        : known.remote.handle !== '' && row('user', `The remote knows you as ${known.remote.name}`, ['Agents here sign as ', h('span', { class: 'mono' }, `claude@${known.remote.handle}`)]),
+    row('globe', h('span', { class: 'mono' }, place(bus)), settings.length === 0 ? `Remote: ${bus.remote}` : settings.map(({ label, value }) => h('span', { class: 'setting' }, `${label} `, h('span', { class: 'mono' }, value))), false, small('edit', 'Edit')),
+    known?.remote?.waiting === true ? row('key', 'This bus waits for your token', 'An agent added it, and an agent never gets your token. Nothing is synced or posted until you fill it in.', true, small('edit', 'Fill in token', 'primary'))
+    : known === null ? row('user', 'Asking the remote who you are', 'This can take a few seconds.')
+      : known.remote === null ? row('alert', 'The remote could not be asked', known.error ?? '', true, small('check', 'Check'))
+        : known.remote.handle !== '' && row('user', `The remote knows you as ${known.remote.name}`, ['Agents here sign as ', h('span', { class: 'mono' }, `claude@${known.remote.handle}`)], false, small('check', 'Check')),
     known?.remote?.warnings.map((warning) => h('div', { class: 'list-row warning' }, icon('alert'), h('div', { class: 'grow small' }, warning))) ?? null,
-    sync !== null && row('refresh', sync.text, 'aibus syncs it by itself.', sync.bad),
+    sync !== null && known?.remote?.waiting !== true && row('refresh', sync.text, 'aibus syncs it by itself.', sync.bad, small('sync-bus', 'Sync now')),
+    row('monitor', 'Back to this computer only', 'The messages you have stay here. Nothing new is sent.', false, small('make-local', 'Make local')),
   ];
 }
+
+/** What an empty field says of a setting that aibus has. While the remote does not answer, aibus does not say what it has. */
+function saved(form: RemoteForm, key: string, secret: boolean, required: boolean): string | null {
+  if (form.before === null) return null;
+  if (!secret) return required && form.before[key] === undefined ? 'Saved' : null;
+  const end = form.saved[key]?.replace('…', '') ?? '';
+  return end === '' ? 'Saved' : `Saved, ends in ${end}`;
+}
+
+function remoteForm(form: RemoteForm): HTMLElement {
+  return h('form', { class: 'card card-pad stack', id: 'remote', 'data-key': `remote ${form.bus} ${form.driver.name}`, novalidate: true },
+    form.drivers.length > 1 && field('remote-kind', 'Kind of remote', h('select', { class: 'input' }, form.drivers.map(({ name }) => h('option', { value: name, selected: name === form.driver.name }, name))), form.driver.description),
+    field('remote-line', 'Connect line', h('input', { class: 'input mono', type: 'password', autocomplete: 'off', placeholder: `aibus-remote:${form.driver.name}:…` }), form.hint),
+    form.driver.settings.map(({ key, label, description, required, secret }) => field(`remote-${key}`, required ? label : `${label} (optional)`,
+      h('input', { class: 'input mono', type: secret ? 'password' : 'text', autocomplete: 'off', spellcheck: 'false', 'data-setting': key, 'data-fill': secret ? null : (form.before?.[key] ?? null), placeholder: saved(form, key, secret, required) }),
+      `${description.charAt(0).toUpperCase()}${description.slice(1)}${/[.!)]$/.test(description) ? '' : '.'}${form.before !== null && secret ? ' Leave it empty to keep the saved one.' : ''}`)),
+    h('span', { class: 'err', role: 'alert' }, form.problem),
+    h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: form.busy }, form.busy ? 'Asking the remote' : 'Check and save'), button('unedit', 'Cancel', 'ghost')));
+}
+
+const formSection = (form: RemoteForm): HTMLElement => h('div', { class: 'set', 'data-key': 'where' }, h('div', { class: 'lead' }, h('h2', {}, 'Where it lives'), h('p', {}, form.isNew ? 'aibus asks the remote first, and adds the bus when it accepts the connection.' : 'aibus asks the remote first, and saves nothing when it refuses.')), remoteForm(form));
+
+const newBusPage = (form: RemoteForm): Child[] => [
+  h('div', { class: 'crumbs' }, h('a', { href: '#buses' }, 'Buses'), ' / new'),
+  pageHead(form.bus, 'A new bus on a remote. Its messages are shared with everyone on that bus.'),
+  formSection(form),
+];
 
 function busPage(bus: Bus, data: Data, view: Shown): Child[] {
   const watchers = data.status?.watchers.filter((watcher) => watcher.bus === bus.name) ?? [];
   return [
     h('div', { class: 'crumbs' }, h('a', { href: '#buses' }, 'Buses'), ` / ${bus.name}`),
-    pageHead(bus.name, bus.isDefault ? 'This is the default bus: agents use it when they name no other.' : bus.remote === null ? 'Only on this computer.' : 'Shared through a remote.'),
-    section('Where it lives', '', ...whereItLives(bus, data, view)),
+    pageHead(bus.name, bus.isDefault ? 'This is the default bus: agents use it when they name no other.' : bus.remote === null ? 'Only on this computer.' : 'Shared through a remote.', bus.isDefault ? null : button('default', 'Make default')),
+    view.form !== null && view.form.bus === bus.name ? formSection(view.form) : h('div', { 'data-key': 'where' }, section('Where it lives', '', ...whereItLives(bus, data, view))),
     section('Message standard', 'The rules every message on this bus follows.', row('book', `Version ${bus.standard}`, bus.standard > 1 ? 'The newest one. A PR says how many reviewers it wants.' : 'It moves to version 2 by itself once its remote does. Until then a PR has no review places.')),
     section('Who is watching', '', watchers.length === 0 ? h('p', { class: 'card-pad muted' }, 'No agent yet. Ask one to watch this bus.')
       : watchers.map((watcher) => h('div', { class: 'list-row', 'data-key': watcher.agent }, h('div', { class: 'grow' }, agent(watcher.agent)), h('span', { class: 'faint small' }, ago(watcher.lastSeenAt, view.now))))),
+    section('Remove', '', h('div', { class: 'list-row' }, h('div', { class: 'grow' }, h('b', {}, 'Remove this bus from aibus'), h('span', { class: 'muted small' }, bus.isDefault ? 'Not while it is the default bus. Make another bus the default first.' : `With its messages on this computer.${bus.remote === null ? '' : ' The bus on the remote stays.'}`)), button('remove-bus', 'Remove bus', 'danger sm', bus.isDefault ? { 'aria-disabled': 'true' } : {}))),
   ];
 }
 
@@ -281,10 +378,10 @@ export function page(data: Data, view: Shown): HTMLElement {
   const content = data.status === null ? [pageHead(NAMES[view.screen], 'Loading')]
     : view.screen === 'open' || view.screen === 'closed' ? threadsPage(data, view, view.screen)
       : view.screen === 'agents' ? agentsPage(data, view) : view.screen === 'history' ? historyPage(data, view)
-        : bus !== undefined ? busPage(bus, data, view) : busesPage(data, view);
+        : view.screen === 'new-bus' && view.form !== null ? newBusPage(view.form) : bus !== undefined ? busPage(bus, data, view) : busesPage(data, view);
   const from = data.syncedAt === null ? '' : ` What you see is from ${clock(data.syncedAt, data.status?.timezone ?? null)}.`;
   return h('div', { class: view.screen === 'open' || view.screen === 'closed' ? 'page local panes' : 'page local', id: 'view' },
-    view.lost && h('div', { class: 'callout warn lost', role: 'status', 'data-key': 'lost' }, icon('refresh'), h('span', {}, h('b', {}, 'aibus stopped.'), ` The app starts it again and then loads everything.${from}`)),
+    view.lost && h('div', { class: 'callout warn lost', role: 'status', 'data-key': 'lost' }, icon('refresh'), h('span', {}, h('b', {}, view.restarting ? 'Restarting aibus.' : 'aibus stopped.'), view.restarting ? ` Your agents reconnect by themselves.${from}` : ` The app starts it again and then loads everything.${from}`)),
     data.error !== null && !view.lost && h('div', { class: 'callout danger lost', role: 'alert', 'data-key': 'error' }, icon('alert'), h('span', {}, h('b', {}, 'Not everything is up to date.'), ` ${data.error} The app tries again by itself.`)),
     h('div', { class: 'screen', 'data-key': `${view.screen} ${view.arg}` }, content));
 }
