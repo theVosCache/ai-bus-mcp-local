@@ -108,7 +108,8 @@ export class Store {
     if (view.thread !== null && (view.thread.bus !== before.thread?.bus || view.thread.id !== before.thread.id)) this.#wanted.thread = true;
     if (view.history !== null && this.data.status !== null && (before.history === null || this.data.history?.key !== historyKey(view.history.bus, view.history.back, this.#now(), zone))) this.#wanted.history = true;
     if (view.remote !== null && view.remote !== before.remote) {
-      this.data.remote = null;
+      // What was known of this bus stays until the remote answered again.
+      if (this.data.remote?.bus !== view.remote) this.data.remote = null;
       this.#wanted.remote = true;
     }
     if (this.#isWanted()) this.#soon(0);

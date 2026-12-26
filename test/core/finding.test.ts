@@ -158,7 +158,7 @@ describe('checkCall', () => {
     assert.deepEqual(checkCall('bus.add', { name: 'team', remote: 'relay', settings: { url: 'x' } }), { method: 'bus.add', params: { name: 'team', remote: 'relay', settings: { url: 'x' } }, timeout: 30_000 });
     for (const [method, params] of [
       ['service.stop', {}], ['session.open', { agent: 'claude@tester' }], ['watch', { bus: 'local' }], ['constructor', {}], ['__proto__', {}], [7, {}], ['status', { x: 1 }], ['status', null], ['status', []],
-      ['message.list', {}], ['message.list', { bus: 1 }], ['history', { limit: -1 }], ['bus.remove', {}], ['bus.remove', { name: '' }], ['prune', {}], ['prune', { days: '0', dry_run: false }],
+      ['message.list', {}], ['message.list', { bus: 1 }], ['history', { limit: -1 }], ['bus.remove', {}], ['bus.remove', { name: '' }], ['prune', {}], ['prune', { days: 0, dry_run: false }], ['bus.remote.set', { bus: 'team', settings: { url: 'https://x' } }], ['bus.remote.set', { bus: 'team', settings: { url: 'https://x', token: '' } }],
       ['bus.remote.set', { bus: 'team', settings: { token: 1 } }], ['bus.remote.set', { bus: 'team', settings: ['x'] }], ['bus.remote.set', { bus: 'team', constructor: 'x', settings: {} }],
     ] as const) {
       assert.throws(() => checkCall(method, params), { code: 'not_allowed' }, JSON.stringify([method, params]));

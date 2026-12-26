@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { Json } from '../../core/bridge.ts';
 import { readConnectLine, settingsFor } from '../../core/connect-line.ts';
 import { readDrivers, readItem, readRemote, readStatus } from '../../core/model.ts';
-import { changedSettings, may, outcome } from '../../core/outcome.ts';
+import { changedSettings, may, outcome, synced } from '../../core/outcome.ts';
 
 const line = (value: unknown) => `aibus-remote:relay:${Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url')}`;
 
@@ -50,6 +50,16 @@ describe('outcome', () => {
   });
 });
 
+describe('synced', () => {
+  it('names every bus that is not in sync', () => {
+    const remotes = [{ bus: 'team', error: null }, { bus: 'old', error: 'No answer' }, { bus: 'new', error: 'Waits for its credentials: run aibus bus:remote new.' }];
+    assert.deepEqual(synced({ remotes }), { kind: 'warning', text: 'old is not in sync: No answer. new is not in sync: it waits for your token.' });
+    assert.deepEqual(synced({ remotes }, 'team'), { kind: 'done', text: 'Synced team' });
+    assert.equal(synced({ remotes }, 'old').kind, 'failed');
+    assert.deepEqual([synced({ remotes: remotes.slice(0, 1) }).text, synced({ remotes: [] }).text], ['Synced', 'Up to date: all buses are on this computer']);
+  });
+});
+
 describe('may', () => {
   const status = readStatus({ person: 'tester', buses: [{ name: 'local', standard: 2 }, { name: 'old', standard: 1 }] });
   const can = (more: Json) => { const { reply, close, merge, reason } = may(readItem({ bus: 'local', type: 'TASK', state: 'open', poster: 'claude@tester', ...more }), status); return [reply && 'reply', close && 'close', merge && 'merge', reason && 'reason'].filter(Boolean).join(' '); };
@@ -83,7 +93,8 @@ describe('the settings of a remote', () => {
     const before = { url: 'https://x', ca_file: '~/ca.pem' };
     assert.deepEqual(changedSettings(driver, before, { ...before, token: '' }), {});
     assert.deepEqual(changedSettings(driver, before, { ...before, token: 'new' }), { token: 'new' });
-    assert.deepEqual(changedSettings(driver, before, { url: 'https://y', ca_file: '' }), { url: 'https://y', ca_file: '' });
+    assert.deepEqual(changedSettings(driver, before, { url: 'https://y', token: 'new', ca_file: '' }), { url: 'https://y', token: 'new', ca_file: '' });
+    assert.throws(() => changedSettings(driver, before, { url: 'https://y', ca_file: '' }), /Token is needed again/);
     assert.throws(() => changedSettings(driver, before, { url: '' }), /URL is needed/);
     // The remote could not be asked, so what it has now is not known: empty means the same as now.
     assert.deepEqual(changedSettings(driver, {}, { url: '', token: 'new' }), { token: 'new' });

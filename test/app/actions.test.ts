@@ -266,7 +266,7 @@ describe('the actions', { skip: program === null ? 'there is no aibus' : false }
     await act('unedit');
     real.sample.relay.silent.add('extra');
     await act('sync-bus');
-    await notice('The relay is being updated.');
+    await notice('extra is not in sync: The relay is being updated.');
     real.sample.relay.silent.delete('extra');
     await act('make-local');
     await yes();
@@ -290,7 +290,7 @@ describe('the actions', { skip: program === null ? 'there is no aibus' : false }
     await see('Not sent yet.');
     await go('bus/old', 'old');
     await act('make-local');
-    await see('2 messages were not sent yet, and will never be sent.', '#ask');
+    await see('2 messages were not sent to the remote yet, and will never be sent.', '#ask');
     await press('Escape');
   });
 
@@ -346,7 +346,7 @@ describe('the actions', { skip: program === null ? 'there is no aibus' : false }
   it('syncs everything and restarts aibus, which it starts again', async () => {
     await go('open', 'Open');
     await press('R');
-    await toast('Synced; Buses shows how each one is');
+    await notice('old is not in sync: The relay is being updated.');
     const pid = async () => { const one = await Connection.open(real.home.socket); const { service } = (await one.call('hello', { api: 2, client: 'cli', name: 'test' })) as { service: { pid: number } }; one.close(); return service.pid; };
     const before = await pid();
     await press('S');

@@ -19,6 +19,8 @@ export class FakeAibus {
   version = '0.6.0';
   api = 2;
   readonly asked: { method: string; params: Params }[] = [];
+  /** The calls that got no answer, by method, for a test that answers later. */
+  readonly unanswered = new Map<string, number[]>();
   readonly sockets = new Set<net.Socket>();
   /** Answers of a test, by method; null means no answer at all. */
   readonly answers = new Map<string, (params: Params) => Answer>();
@@ -58,7 +60,8 @@ export class FakeAibus {
     this.asked.push({ method, params });
     const own = this.answers.get(method);
     const answer = own === undefined ? this.#usual(method, params) : own(params);
-    if (answer !== null) socket.write(`${JSON.stringify({ id, ...answer })}\n`);
+    if (answer === null) this.unanswered.set(method, [...(this.unanswered.get(method) ?? []), id]);
+    else socket.write(`${JSON.stringify({ id, ...answer })}\n`);
   }
 
   #usual(method: string, params: Params): Answer {

@@ -31,6 +31,16 @@ export function outcome(answer: CallAnswer, done: string): Outcome {
   return warnings.length > 0 ? { kind: 'warning', text: [sentence(done), ...warnings].join(' ') } : { kind: 'done', text: done };
 }
 
+/** What `bus.sync` answered; `bus` is the one that was asked for. A remote that did not answer is in the state of its bus, not an error of the call. */
+export function synced(result: Json, bus: string | null = null): Outcome {
+  const states = (Array.isArray(result['remotes']) ? result['remotes'] : []).map(object).filter((state) => bus === null || state['bus'] === bus);
+  const wrong = states.filter((state) => typeof state['error'] === 'string' && state['error'] !== '');
+  if (wrong.length === 0) return { kind: 'done', text: bus !== null ? `Synced ${bus}` : states.length > 0 ? 'Synced' : 'Up to date: all buses are on this computer' };
+  // What aibus says of a bus that waits for its token is a command for the terminal.
+  const why = (error: string): string => (/^waits for its credentials/i.test(error) ? 'it waits for your token.' : sentence(error));
+  return { kind: bus === null ? 'warning' : 'failed', text: wrong.map((state) => `${String(state['bus'])} is not in sync: ${why(String(state['error']))}`).join(' ') };
+}
+
 export interface May {
   reply: boolean;
   close: boolean;
@@ -55,7 +65,8 @@ export function may(item: Item, status: Status): May {
 
 /**
  * The settings to send from the form of a remote: only what changed. A secret, and a setting whose value is not known, are kept when they are
- * left empty; an optional one that is emptied is removed. Throws the label of the first setting that is needed and empty.
+ * left empty; an optional one that is emptied is removed. Throws the label of the first setting that is needed and empty. A secret is needed again
+ * when the address changes: the saved one is not for whoever is there.
  */
 export function changedSettings(driver: Driver, before: Readonly<Record<string, string>> | null, typed: Readonly<Record<string, string>>): Record<string, string> {
   const changed: Record<string, string> = {};
@@ -69,6 +80,10 @@ export function changedSettings(driver: Driver, before: Readonly<Record<string, 
     const old = secret ? undefined : before[key];
     if (value === '' && required && old !== undefined) throw new Error(`${label} is needed.`);
     if (value !== '' ? value !== old : old !== undefined) changed[key] = value;
+  }
+  if (before !== null && Object.hasOwn(changed, 'url')) {
+    const again = driver.settings.find(({ key, required, secret }) => secret && required && !Object.hasOwn(changed, key));
+    if (again !== undefined) throw new Error(`${again.label} is needed again, because the address changed.`);
   }
   return changed;
 }

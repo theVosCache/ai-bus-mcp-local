@@ -2,11 +2,11 @@ import type { CallAnswer, Json } from '../core/bridge.ts';
 import { isGone } from '../core/errors.ts';
 import { readConnectLine, settingsFor } from '../core/connect-line.ts';
 import type { Bus, Driver, Item } from '../core/model.ts';
-import { changedSettings, may, outcome, type Outcome } from '../core/outcome.ts';
+import { changedSettings, may, outcome, synced, type Outcome } from '../core/outcome.ts';
 import type { Store } from '../core/store.ts';
 import { ask, choice, field, tell } from './ask.ts';
 import { h } from './dom.ts';
-import { chosenItem, itemsOf, keyOf, type RemoteForm, type Shown } from './screens.ts';
+import { chosenItem, isAsked, itemsOf, keyOf, type RemoteForm, type Shown } from './screens.ts';
 
 const LINE_HINT = 'Paste the line the remote gives you. It fills in what it holds. It can hold your token, so it is typed hidden.';
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
@@ -36,15 +36,22 @@ export function actionsOf({ view, store, draw, focus, drafts }: Page) {
 
   /* ---- a thread on Open ---- */
 
-  const current = (): Item | null => (view.screen === 'open' ? chosenItem(itemsOf(store.data, 'open', view.filter), view.chosen.open, store.data.thread, view.filter) : null);
+  /** The thread on screen. Null when it is gone while the lists still load: what comes in its place is not what the user looks at. */
+  function current(): Item | null {
+    if (view.screen !== 'open') return null;
+    const item = chosenItem(itemsOf(store.data, 'open', view.filter), view.chosen.open, store.data.thread, view.filter);
+    return item !== null && document.querySelector('#view .thread')?.getAttribute('data-key') === `thread ${keyOf(item)}` ? item : null;
+  }
   const allowed = (item: Item) => { const now = status(); return now === null ? null : may(item, now); };
 
   function reply(): void {
     const item = current();
     if (item === null || allowed(item)?.reply !== true) return;
-    view.replying = keyOf(item);
+    const key = keyOf(item);
+    view.replying = key;
     view.reading = true;
-    view.reply = { busy: false, problem: '' };
+    // One that is still on its way stays that.
+    if (view.replies.get(key)?.busy !== true) view.replies.delete(key);
     draw();
     focus('#reply-line');
   }
@@ -55,35 +62,41 @@ export function actionsOf({ view, store, draw, focus, drafts }: Page) {
     focus('[data-a=reply]');
   }
 
-  async function postReply(form: HTMLFormElement): Promise<void> {
+  /** `key` is the thread the form was opened for. */
+  async function postReply(form: HTMLFormElement, key: string): Promise<void> {
+    if (view.replies.get(key)?.busy === true) return;
     const item = current();
-    if (item === null || view.reply.busy) return;
-    const key = keyOf(item);
-    const tldr = value(form, 'reply-line');
-    const problem = (text: string): void => {
-      if (view.replying !== key) return;
-      view.reply = { busy: false, problem: text };
+    if (item === null || keyOf(item) !== key) {
       draw();
-      focus('#reply-line');
+      tell(failed('This thread is not on the bus anymore. Nothing was posted.'));
+      return;
+    }
+    const isHere = (): boolean => view.replying === key && current() !== null && view.chosen.open === key;
+    const problem = (text: string): void => {
+      view.replies.set(key, { busy: false, problem: text });
+      draw();
+      // The user may be elsewhere by now: then it is said there, and the draft is still in the thread.
+      if (isHere()) focus('#reply-line');
+      else tell(failed(text));
     };
+    const tldr = value(form, 'reply-line');
     if (tldr.length < 3) {
       problem('Write at least 3 characters.');
       return;
     }
-    view.reply = { busy: true, problem: '' };
+    view.replies.set(key, { busy: true, problem: '' });
     draw();
     const result = await act('message.reply', { bus: item.bus, id: item.id, type: 'FYI', ...(item.project === null ? {} : { project: item.project }), tldr, body: value(form, 'reply-more') }, 'Reply posted');
     if (result.kind === 'failed') {
-      // The user may be elsewhere by now: then it is said there, and the draft is still in the thread.
-      if (view.replying === key && view.screen === 'open') problem(result.text);
-      else tell(result);
-      view.reply.busy = false;
+      problem(result.text);
       return;
     }
+    view.replies.delete(key);
     drafts.delete(`${key} line`);
     drafts.delete(`${key} more`);
-    view.reply = { busy: false, problem: '' };
-    if (view.replying === key) stopReply();
+    if (isHere()) stopReply();
+    else if (view.replying === key) view.replying = null;
+    draw();
     tell(result);
   }
 
@@ -120,6 +133,10 @@ export function actionsOf({ view, store, draw, focus, drafts }: Page) {
   async function checkIn(key: string | null): Promise<void> {
     const watcher = status()?.watchers.find(({ agent, bus }) => `${agent} ${bus}` === key);
     if (key === null || watcher === undefined || busy.has(key)) return;
+    if (isAsked(store.data, watcher.agent, watcher.bus)) {
+      tell({ kind: 'done', text: `${watcher.agent} was asked already, and did not answer yet` });
+      return;
+    }
     busy.add(key);
     tell(await act('message.post', { bus: watcher.bus, type: 'CHECK IN REQUEST', to: watcher.agent }, `Asked ${watcher.agent} to check in on ${watcher.bus}`));
     busy.delete(key);
@@ -142,7 +159,7 @@ export function actionsOf({ view, store, draw, focus, drafts }: Page) {
       button: 'Remove',
       danger: true,
       run: async () => {
-        const answer = await call('prune', { days, dry_run: false });
+        const answer = await call('prune', { dry_run: false });
         if (answer.ok) await store.refresh();
         return outcome(answer, answer.ok ? `Removed ${plural(Number(answer.result['count']), 'closed thread', 'closed threads')}` : '');
       },
@@ -154,9 +171,8 @@ export function actionsOf({ view, store, draw, focus, drafts }: Page) {
   async function sync(): Promise<void> {
     if (view.lost || view.restarting) return;
     const answer = await call('bus.sync');
-    // A remote that does not answer is not a failure of this: the buses say it themselves.
     if (answer.ok) await store.refresh();
-    tell(outcome(answer, status()?.buses.some(({ remote }) => remote !== null) === true ? 'Synced; Buses shows how each one is' : 'Up to date'));
+    tell(answer.ok ? synced(answer.result) : outcome(answer, ''));
   }
 
   function restart(): void {
@@ -181,6 +197,7 @@ export function actionsOf({ view, store, draw, focus, drafts }: Page) {
   /* ---- buses ---- */
 
   const shownBus = (): Bus | null => status()?.buses.find(({ name }) => name === (view.screen === 'bus' ? view.arg : view.screen === 'buses' ? view.picked.buses.key : null)) ?? null;
+  const neverSent = ({ sync }: Bus): string => { const count = sync?.pending ?? 0; return count === 0 ? '' : ` ${count === 1 ? '1 message was' : `${count} messages were`} not sent to the remote yet, and will never be sent.`; };
   const go = (hash: string): void => { location.hash = hash; };
   const page = (name: string): string => `bus/${encodeURIComponent(name)}`;
 
@@ -225,7 +242,7 @@ export function actionsOf({ view, store, draw, focus, drafts }: Page) {
     const count = store.data.items.get(bus.name)?.length ?? 0;
     ask({
       title: `Remove ${bus.name}?`,
-      text: `Removes the bus from this computer with everything on it${count === 0 ? '' : `: ${plural(count, 'thread', 'threads')}`}. This cannot be undone.${bus.remote === null ? '' : ' The bus on the remote stays.'}`,
+      text: `Removes the bus from this computer with everything on it${count === 0 ? '' : `: ${plural(count, 'thread', 'threads')}`}. This cannot be undone.${neverSent(bus)}${bus.remote === null ? '' : ' The bus on the remote stays.'}`,
       button: 'Remove bus',
       danger: true,
       run: () => act('bus.remove', { name: bus.name }, `Removed ${bus.name}`),
@@ -240,17 +257,26 @@ export function actionsOf({ view, store, draw, focus, drafts }: Page) {
     } catch (error) {
       return failed(said(error));
     }
-    const driver = bus?.remote == null ? drivers[0] : drivers.find((one) => one.name === bus.remote);
+    if (bus?.remote != null) drivers = drivers.filter((one) => one.name === bus.remote);
+    const [driver] = drivers;
     if (driver === undefined) return failed('aibus knows no kind of remote for this bus.');
     const known = store.data.remote?.bus === name ? (store.data.remote.remote?.settings ?? []) : [];
     const secrets = new Set(driver.settings.filter(({ secret }) => secret).map(({ key }) => key));
     const values = (secret: boolean): Record<string, string> => Object.fromEntries(known.filter(({ key }) => secrets.has(key) === secret).map((one) => [one.key, one.value]));
-    view.form = { bus: name, isNew: bus === null, driver, before: bus?.remote == null ? null : values(false), saved: values(true), busy: false, problem: '', hint: LINE_HINT };
+    view.form = { bus: name, isNew: bus === null, drivers, driver, before: bus?.remote == null ? null : values(false), saved: values(true), busy: false, problem: '', hint: LINE_HINT };
     if (bus === null) go('new-bus');
     else draw();
     // After the page of the new bus is drawn.
     setTimeout(() => { focus('#remote-line'); });
     return null;
+  }
+
+  function chooseKind(name: string): void {
+    const driver = view.form?.drivers.find((one) => one.name === name);
+    if (view.form === null || view.form.busy || driver === undefined) return;
+    Object.assign(view.form, { driver, problem: '', hint: LINE_HINT } satisfies Partial<RemoteForm>);
+    draw();
+    focus('#remote-kind');
   }
 
   async function edit(): Promise<void> {
@@ -358,22 +384,20 @@ export function actionsOf({ view, store, draw, focus, drafts }: Page) {
     const answer = await call('bus.sync', { bus: bus.name });
     busy.delete('sync');
     await store.refresh();
-    const state = status()?.buses.find(({ name }) => name === bus.name)?.sync;
-    tell(answer.ok && state?.error != null ? failed(state.error) : outcome(answer, `Synced ${bus.name}`));
+    tell(answer.ok ? synced(answer.result, bus.name) : outcome(answer, ''));
   }
 
   function makeLocal(): void {
     const bus = view.screen === 'bus' ? shownBus() : null;
     if (bus?.remote == null) return;
-    const waiting = bus.sync?.pending ?? 0;
     ask({
       title: `Make ${bus.name} local?`,
-      text: `It stops syncing with the remote. The messages you have stay on this computer.${waiting === 0 ? '' : ` ${waiting === 1 ? '1 message was' : `${waiting} messages were`} not sent yet, and will never be sent.`} The remote keeps its own copy.`,
+      text: `It stops syncing with the remote. The messages you have stay on this computer, and the remote keeps its own copy.${neverSent(bus)} This cannot be undone: a bus with messages cannot be put on a remote again.`,
       button: 'Make local',
-      danger: waiting > 0,
+      danger: true,
       run: () => act('bus.remote.remove', { bus: bus.name }, `${bus.name} is a local bus again`),
     });
   }
 
-  return { reply, stopReply, postReply, close, merge, checkIn, prune, sync, restart, addBus, makeDefault, removeBus, edit, stopEdit, readLine, save, check, syncBus, makeLocal };
+  return { reply, stopReply, postReply, close, merge, checkIn, prune, sync, restart, addBus, makeDefault, removeBus, edit, stopEdit, chooseKind, readLine, save, check, syncBus, makeLocal };
 }

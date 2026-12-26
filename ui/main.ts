@@ -21,7 +21,7 @@ const need = (selector: string): HTMLElement => {
   return found;
 };
 
-const view: Shown = { screen: 'open', arg: '', filter: null, chosen: { open: null, closed: null }, picked: { agents: { key: null, index: 0 }, buses: { key: null, index: 0 } }, reading: false, back: 0, lost: false, restarting: false, replying: null, reply: { busy: false, problem: '' }, form: null, now: Date.now() };
+const view: Shown = { screen: 'open', arg: '', filter: null, chosen: { open: null, closed: null }, picked: { agents: { key: null, index: 0 }, buses: { key: null, index: 0 } }, reading: false, back: 0, lost: false, restarting: false, replying: null, replies: new Map(), form: null, now: Date.now() };
 let link: LinkState = { at: 'looking', step: 'socket' };
 
 const store = new Store(async (method, params) => {
@@ -276,8 +276,8 @@ document.addEventListener('input', (event) => {
   const { target } = event;
   if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
   if (target.dataset['draft'] !== undefined) drafts.set(target.dataset['draft'], target.value);
-  if (target.closest('#reply') !== null && view.reply.problem !== '') {
-    view.reply.problem = '';
+  if (target.closest('#reply') !== null && view.replying !== null && view.replies.get(view.replying)?.busy === false) {
+    view.replies.delete(view.replying);
     draw();
   }
   if (target.closest('#remote') !== null && view.form !== null && view.form.problem !== '') {
@@ -290,12 +290,13 @@ document.addEventListener('input', (event) => {
 document.addEventListener('submit', (event) => {
   if (!(event.target instanceof HTMLFormElement)) return;
   event.preventDefault();
-  if (event.target.id === 'reply') void actions.postReply(event.target);
+  if (event.target.id === 'reply') void actions.postReply(event.target, event.target.dataset['key']?.replace(/^reply /, '') ?? '');
   if (event.target.id === 'remote') void actions.save();
 });
 
 document.addEventListener('change', (event) => {
   if (event.target instanceof HTMLSelectElement && event.target.id === 'which') chooseBus(event.target.value === '' ? null : event.target.value);
+  if (event.target instanceof HTMLSelectElement && event.target.id === 'remote-kind') actions.chooseKind(event.target.value);
 });
 
 // The marked row follows the focus, so a key never works on another row than the one the user is on.
@@ -308,6 +309,11 @@ document.addEventListener('focusin', (event) => {
   draw();
 });
 
+// Enter that is held down presses once: it must not also answer the question that this press asked.
+document.addEventListener('keydown', (event) => {
+  if (event.repeat && event.key === 'Enter' && !(event.target instanceof HTMLTextAreaElement)) event.preventDefault();
+}, true);
+
 document.addEventListener('keydown', (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented || isAsking() || need('#shell').hidden) return;
   const target = event.target instanceof Element ? event.target : document.body;
@@ -317,6 +323,8 @@ document.addEventListener('keydown', (event) => {
     else if (target.closest('#remote') !== null) actions.stopEdit();
     return;
   }
+  // Held down, a key moves on through a list, but does something only once.
+  if (event.repeat && !event.key.startsWith('Arrow')) return;
   const inThread = target.closest('#thread') !== null;
 
   switch (event.key) {

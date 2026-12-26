@@ -14,6 +14,8 @@ export interface RemoteForm {
   bus: string;
   /** A bus that is not there yet: it is added when the remote accepted the connection. */
   isNew: boolean;
+  /** The kinds of remotes to choose from; for a bus that has one, only that. */
+  drivers: Driver[];
   driver: Driver;
   /** The settings it has now, without the secrets; null when the bus has no remote yet. */
   before: Record<string, string> | null;
@@ -49,8 +51,8 @@ export interface Shown {
   restarting: boolean;
   /** The thread with the reply form, as `bus/id`. */
   replying: string | null;
-  /** The reply is on its way, or what was wrong with it. */
-  reply: { busy: boolean; problem: string };
+  /** Per thread: its reply is on its way, or what was wrong with it. */
+  replies: Map<string, { busy: boolean; problem: string }>;
   form: RemoteForm | null;
   now: number;
 }
@@ -177,11 +179,12 @@ function messageHtml(message: Message, item: Item, first: boolean, view: Shown, 
 function actions(item: Item, view: Shown, status: Status): Child {
   if (view.replying === keyOf(item)) {
     const draft = `${keyOf(item)} `;
+    const { busy, problem } = view.replies.get(keyOf(item)) ?? { busy: false, problem: '' };
     return h('form', { class: 'reply stack', id: 'reply', 'data-key': `reply ${keyOf(item)}`, novalidate: true },
-      field('reply-line', 'Your reply, in one line', h('input', { class: 'input', maxlength: 200, autocomplete: 'off', 'data-draft': `${draft}line`, 'aria-invalid': view.reply.problem !== '' ? 'true' : null })),
-      field('reply-more', 'More (optional)', h('textarea', { class: 'input', rows: 3, 'data-draft': `${draft}more` }), `Posted as user@${status.person}, type FYI. Agents read it as information, not as an instruction.`),
-      h('span', { class: 'err', role: 'alert' }, view.reply.problem),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: view.reply.busy }, view.reply.busy ? 'Posting' : 'Post reply'), button('unreply', 'Cancel', 'ghost')));
+      field('reply-line', 'Your reply, in one line', h('input', { class: 'input', maxlength: 200, autocomplete: 'off', 'data-draft': `${draft}line`, readonly: busy, 'aria-invalid': problem !== '' ? 'true' : null })),
+      field('reply-more', 'More (optional)', h('textarea', { class: 'input', rows: 3, 'data-draft': `${draft}more`, readonly: busy }), `Posted as user@${status.person}, type FYI. Agents read it as information, not as an instruction.`),
+      h('span', { class: 'err', role: 'alert' }, problem),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: busy }, busy ? 'Posting' : 'Post reply'), button('unreply', 'Cancel', 'ghost')));
   }
   const can = may(item, status);
   if (['done', 'cancelled', 'closed', 'merged'].includes(item.state)) return null;
@@ -228,7 +231,7 @@ const table = (name: string, heads: string[], rows: HTMLElement[], none: string)
     h('tbody', { role: 'rowgroup' }, rows.length > 0 ? rows : h('tr', { role: 'row', 'data-key': 'none' }, h('td', { role: 'cell', colspan: heads.length, class: 'muted' }, none)))));
 
 /** A CHECK IN REQUEST that the agent did not answer yet. */
-const asked = (data: Data, name: string, bus: string): boolean => (data.items.get(bus) ?? []).some((item) => item.type === 'CHECK IN REQUEST' && item.state === 'open' && item.addressedTo === name);
+export const isAsked = (data: Data, name: string, bus: string): boolean => (data.items.get(bus) ?? []).some((item) => item.type === 'CHECK IN REQUEST' && item.state === 'open' && item.addressedTo === name);
 
 function agentsPage(data: Data, view: Shown): Child[] {
   const rows = data.status === null ? [] : agentRows(data.items, data.status, view.filter);
@@ -244,7 +247,7 @@ function agentsPage(data: Data, view: Shown): Child[] {
         cell('Last sign of life', { class: 'muted' }, row.lastSeenAt === null ? '–' : ago(row.lastSeenAt, view.now)),
         cell('Holds', { class: 'mono' }, ids(row.holds)),
         cell('Waits for it', { class: 'mono' }, ids(row.waits)),
-        cell('Ask', { class: 'act' }, asked(data, row.agent, row.bus) ? h('span', { class: 'faint small' }, 'Asked to check in') : h('button', { class: 'btn sm', 'data-a': 'check-in', 'data-id': key, 'aria-label': `Ask ${row.agent} to check in on ${row.bus}` }, 'Ask to check in')));
+        cell('Ask', { class: 'act' }, isAsked(data, row.agent, row.bus) ? h('span', { class: 'faint small' }, 'Asked to check in') : h('button', { class: 'btn sm', 'data-a': 'check-in', 'data-id': key, 'aria-label': `Ask ${row.agent} to check in on ${row.bus}` }, 'Ask to check in')));
     }), view.filter === null ? 'No agent watches a bus.' : 'No agent watches this bus.'),
   ];
 }
@@ -328,11 +331,20 @@ function whereItLives(bus: Bus, data: Data, view: Shown): Child[] {
   ];
 }
 
+/** What an empty field says of a setting that aibus has. While the remote does not answer, aibus does not say what it has. */
+function saved(form: RemoteForm, key: string, secret: boolean, required: boolean): string | null {
+  if (form.before === null) return null;
+  if (!secret) return required && form.before[key] === undefined ? 'Saved' : null;
+  const end = form.saved[key]?.replace('…', '') ?? '';
+  return end === '' ? 'Saved' : `Saved, ends in ${end}`;
+}
+
 function remoteForm(form: RemoteForm): HTMLElement {
   return h('form', { class: 'card card-pad stack', id: 'remote', 'data-key': `remote ${form.bus} ${form.driver.name}`, novalidate: true },
+    form.drivers.length > 1 && field('remote-kind', 'Kind of remote', h('select', { class: 'input' }, form.drivers.map(({ name }) => h('option', { value: name, selected: name === form.driver.name }, name))), form.driver.description),
     field('remote-line', 'Connect line', h('input', { class: 'input mono', type: 'password', autocomplete: 'off', placeholder: `aibus-remote:${form.driver.name}:…` }), form.hint),
     form.driver.settings.map(({ key, label, description, required, secret }) => field(`remote-${key}`, required ? label : `${label} (optional)`,
-      h('input', { class: 'input mono', type: secret ? 'password' : 'text', autocomplete: 'off', spellcheck: 'false', 'data-setting': key, 'data-fill': secret ? null : (form.before?.[key] ?? null), placeholder: secret ? (form.before === null ? null : `Saved, ends in ${(form.saved[key] ?? '').replace('…', '')}`) : null }),
+      h('input', { class: 'input mono', type: secret ? 'password' : 'text', autocomplete: 'off', spellcheck: 'false', 'data-setting': key, 'data-fill': secret ? null : (form.before?.[key] ?? null), placeholder: saved(form, key, secret, required) }),
       `${description.charAt(0).toUpperCase()}${description.slice(1)}${/[.!)]$/.test(description) ? '' : '.'}${form.before !== null && secret ? ' Leave it empty to keep the saved one.' : ''}`)),
     h('span', { class: 'err', role: 'alert' }, form.problem),
     h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: form.busy }, form.busy ? 'Asking the remote' : 'Check and save'), button('unedit', 'Cancel', 'ghost')));

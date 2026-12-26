@@ -69,7 +69,8 @@ function run(home: Home): void {
     event.preventDefault();
     void link.stop().finally(() => {
       stopped = true;
-      app.quit();
+      // Not at once: with nothing to wait for, this runs while Electron still stops the first try, and it takes no second one then.
+      setImmediate(() => { app.quit(); });
     });
   });
 
