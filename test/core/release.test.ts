@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { problems, type Checkout } from '../../scripts/may-release.ts';
+import { contents, leftOut, problems, type Checkout } from '../../scripts/may-release.ts';
 
 describe('what may be released', () => {
   const good: Checkout = { changes: '', tags: ['0.1.0'], version: '0.1.0', changelog: '# Changelog\n\n## [Unreleased]\n\n## [0.1.0] - 2026-12-26\n- x\n', platform: 'darwin', arch: 'arm64', aibus: '/bin/aibus' };
@@ -20,6 +20,12 @@ describe('what may be released', () => {
     assert.match(why({ platform: 'linux' }), /Apple silicon/);
     assert.match(why({ arch: 'x64' }), /Apple silicon/);
     assert.match(why({ aibus: null }), /no aibus/);
+  });
+
+  it('has the files of the app and nothing else, and says which tests were left out', () => {
+    assert.deepEqual(contents(['README.md', 'ui/index.html', 'ui/main.ts', 'ui/tsconfig.json', 'ui/fonts/a.woff2']), ['/out', '/out/main.js', '/out/preload.cjs', '/out/ui', '/out/ui/fonts', '/out/ui/fonts/a.woff2', '/out/ui/index.html', '/out/ui/main.js', '/package.json']);
+    assert.deepEqual(leftOut({ tmux: true, relay: true }), []);
+    assert.equal(leftOut({ tmux: false, relay: false }).length, 2);
   });
 
   it('is not needed for a trial, but the version and the changelog are', () => {

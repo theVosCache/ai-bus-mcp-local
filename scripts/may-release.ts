@@ -10,6 +10,19 @@ export interface Checkout {
   aibus: string | null;
 }
 
+/** What the app consists of, as `asar list` names it: the bundles, and the files of the pages that are in git. Nothing else goes to others. */
+export function contents(files: string[]): string[] {
+  const all = ['package.json', 'out/main.js', 'out/preload.cjs', 'out/ui/main.js', ...files.filter((file) => file.startsWith('ui/') && !/\.(ts|json)$/.test(file)).map((file) => `out/${file}`)];
+  const folders = all.flatMap((file) => file.split('/').slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join('/')));
+  return [...new Set([...all, ...folders])].map((file) => `/${file}`).sort();
+}
+
+/** The tests that are left out when something for them is not there. */
+export const leftOut = ({ tmux, relay }: { tmux: boolean; relay: boolean }): string[] => [
+  ...(tmux ? [] : ['the screens side by side with `aibus tui`: there is no tmux']),
+  ...(relay ? [] : ['the actions with a real relay: AIBUS_TEST_RELAY is not set']),
+];
+
 /** Why this checkout cannot be released, in sentences; none when it can. A trial needs no tag and may have changes. */
 export function problems({ changes, tags, version, changelog, platform, arch, aibus }: Checkout, trial: boolean): string[] {
   const found: string[] = [];

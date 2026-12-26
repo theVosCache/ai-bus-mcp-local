@@ -41,8 +41,8 @@ Local** shows the version you have. Quit the app, and put the new one in the pla
 once too, as the first time.
 
 ## Remove
-Quit the app and move it from Applications to the Trash. It keeps only the place of its window and Chromium's own files, in
-`~/Library/Application Support/AI Bus Local`; remove that folder too. aibus and your buses stay as they are, and aibus goes on running for your agents.
+Quit the app and move it from Applications to the Trash. What it leaves is the place of its window and files of
+Chromium and macOS; remove these too: the folder `~/Library/Application Support/AI Bus Local` and the file `~/Library/Preferences/nl.thevoscache.aibuslocal.plist`. aibus and your buses stay as they are, and aibus goes on running for your agents.
 
 ## Work on it
 Needs Node 24 or newer, and aibus 0.6.0 (or its test build, next to this project in the workspace).
@@ -86,6 +86,7 @@ On a Mac with Apple silicon, with the version in `package.json` and `CHANGELOG.m
 npm run release
 ```
 
-It refuses otherwise. It installs exactly the packages of the lock file, runs all checks, opens the app from the zip on a test aibus, and
-leaves the zip and its SHA-256 in `dist/`. It publishes nothing. `npm run release -- --trial` does the same without a tag, and the zip has `trial`
+It refuses otherwise. It installs exactly the packages of the lock file, runs the checks, tests the app from the zip on a test aibus, and
+leaves the zip and its SHA-256 in `dist/`. It says at the end which tests were left out: the comparison with the TUI needs tmux, and the relay tests need `AIBUS_TEST_RELAY`. It publishes nothing.
+Like `npm run pack:own`, it makes an app that uses your own aibus. `npm run release -- --trial` does the same without a tag, and the zip has `trial`
 in its name.
