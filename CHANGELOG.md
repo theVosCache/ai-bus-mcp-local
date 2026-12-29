@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- The license is MIT, see `LICENSE`. It is also inside the app.
 
 ## [0.1.0] - 2026-12-26
 The first release, for a Mac with Apple silicon. It needs aibus 0.6.0.

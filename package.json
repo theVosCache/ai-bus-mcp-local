@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "A window on the aibus that runs on this computer.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "main": "out/main.js",
   "author": "theVosCache",
@@ -33,7 +34,8 @@
     },
     "files": [
       "out/**",
-      "package.json"
+      "package.json",
+      "LICENSE"
     ],
     "asar": true,
     "npmRebuild": false,

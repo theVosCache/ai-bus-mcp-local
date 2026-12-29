@@ -90,3 +90,7 @@ It refuses otherwise. It installs exactly the packages of the lock file, runs th
 leaves the zip and its SHA-256 in `dist/`. It says at the end which tests were left out: the comparison with the TUI needs tmux, and the relay tests need `AIBUS_TEST_RELAY`. It publishes nothing.
 Like `npm run pack:own`, it makes an app that uses your own aibus. `npm run release -- --trial` does the same without a tag, and the zip has `trial`
 in its name.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

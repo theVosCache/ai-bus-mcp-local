@@ -12,7 +12,7 @@ export interface Checkout {
 
 /** What the app consists of, as `asar list` names it: the bundles, and the files of the pages that are in git. Nothing else goes to others. */
 export function contents(files: string[]): string[] {
-  const all = ['package.json', 'out/main.js', 'out/preload.cjs', 'out/ui/main.js', ...files.filter((file) => file.startsWith('ui/') && !/\.(ts|json)$/.test(file)).map((file) => `out/${file}`)];
+  const all = ['LICENSE', 'package.json', 'out/main.js', 'out/preload.cjs', 'out/ui/main.js', ...files.filter((file) => file.startsWith('ui/') && !/\.(ts|json)$/.test(file)).map((file) => `out/${file}`)];
   const folders = all.flatMap((file) => file.split('/').slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join('/')));
   return [...new Set([...all, ...folders])].map((file) => `/${file}`).sort();
 }

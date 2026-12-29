@@ -23,7 +23,7 @@ describe('what may be released', () => {
   });
 
   it('has the files of the app and nothing else, and says which tests were left out', () => {
-    assert.deepEqual(contents(['README.md', 'ui/index.html', 'ui/main.ts', 'ui/tsconfig.json', 'ui/fonts/a.woff2']), ['/out', '/out/main.js', '/out/preload.cjs', '/out/ui', '/out/ui/fonts', '/out/ui/fonts/a.woff2', '/out/ui/index.html', '/out/ui/main.js', '/package.json']);
+    assert.deepEqual(contents(['README.md', 'ui/index.html', 'ui/main.ts', 'ui/tsconfig.json', 'ui/fonts/a.woff2']), ['/LICENSE', '/out', '/out/main.js', '/out/preload.cjs', '/out/ui', '/out/ui/fonts', '/out/ui/fonts/a.woff2', '/out/ui/index.html', '/out/ui/main.js', '/package.json']);
     assert.deepEqual(leftOut({ tmux: true, relay: true }), []);
     assert.equal(leftOut({ tmux: false, relay: false }).length, 2);
   });

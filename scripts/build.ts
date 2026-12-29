@@ -11,8 +11,9 @@ const out = `${project}/out`;
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 if (release) {
-  const { name, productName, version, description, author, type, main } = JSON.parse(fs.readFileSync('package.json', 'utf8')) as Record<string, string>;
-  fs.writeFileSync(`${project}/package.json`, `${JSON.stringify({ name, productName, version, description, author, type, main }, null, 2)}\n`);
+  const { name, productName, version, description, author, license, type, main } = JSON.parse(fs.readFileSync('package.json', 'utf8')) as Record<string, string>;
+  fs.writeFileSync(`${project}/package.json`, `${JSON.stringify({ name, productName, version, description, author, license, type, main }, null, 2)}\n`);
+  fs.copyFileSync('LICENSE', `${project}/LICENSE`);
 }
 // Only the kinds of files a page has: whatever else is in the folder, such as a log or an .env, is not for others.
 fs.cpSync('ui', `${out}/ui`, { recursive: true, filter: (file) => fs.statSync(file).isDirectory() || /\.(html|css|woff2|txt)$/.test(file) });

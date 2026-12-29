@@ -24,7 +24,7 @@ describe('a release build', () => {
     const files = fs.readdirSync(release, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map((one) => `/${path.relative(release, path.join(one.parentPath, one.name))}`);
     const wanted = contents(execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n'));
     assert.deepEqual(files.filter((file) => !wanted.includes(file)), []);
-    assert.deepEqual(wanted.filter((file) => path.extname(file) !== '' && !files.includes(file)), []);
+    assert.deepEqual(wanted.filter((file) => !wanted.some((other) => other.startsWith(`${file}/`)) && !files.includes(file)), []);
     if (before !== 'none') assert.match(fs.readFileSync('out/main.js', 'utf8'), /findHome\(process\.env, true\)/);
   });
 });
