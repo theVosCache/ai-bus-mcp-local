@@ -230,24 +230,24 @@ const table = (name: string, heads: string[], rows: HTMLElement[], none: string)
   h('table', { class: `cards ${name}`, role: 'table' }, h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, heads.map((head) => h('th', { role: 'columnheader', scope: 'col' }, head)))),
     h('tbody', { role: 'rowgroup' }, rows.length > 0 ? rows : h('tr', { role: 'row', 'data-key': 'none' }, h('td', { role: 'cell', colspan: heads.length, class: 'muted' }, none)))));
 
-/** A CHECK IN REQUEST that the agent did not answer yet. */
-export const isAsked = (data: Data, name: string, bus: string): boolean => (data.items.get(bus) ?? []).some((item) => item.type === 'CHECK IN REQUEST' && item.state === 'open' && item.addressedTo === name);
+const ELSEWHERE = 'on another computer';
+const AWAY = 'not connected now';
 
 function agentsPage(data: Data, view: Shown): Child[] {
   const rows = data.status === null ? [] : agentRows(data.items, data.status, view.filter);
   const ids = (all: string[]): Child => (all.length === 0 ? '–' : all.map((id) => h('span', { class: 'id' }, id)));
   return [
-    pageHead('Agents', 'Who is watching which bus, and what they hold.'),
+    pageHead('Agents', `Who is watching which bus, and what they hold.${rows.some(({ elsewhere }) => elsewhere) ? ' Agents on another computer are known only by their messages: one that is silent for 2 hours, or does not answer a request to check in within 15 minutes, is no longer shown.' : ''}`),
     table('agents', ['Agent', 'Bus', 'Last sign of life', 'Holds', 'Waits for it', 'Ask'], rows.map((row) => {
       const key = `${row.agent} ${row.bus}`;
       const on = key === view.picked.agents.key;
       return h('tr', { role: 'row', class: on ? 'pick on' : 'pick', 'data-a': 'pick', 'data-key': key, tabindex: on ? 0 : -1, 'aria-current': on ? 'true' : null },
-        cell('Agent', {}, agent(row.agent), h('small', { class: 'session' }, row.session ?? 'on another computer')),
+        cell('Agent', {}, agent(row.agent), h('small', { class: 'session' }, row.elsewhere ? ELSEWHERE : row.session ?? AWAY)),
         cell('Bus', { class: 'mono' }, row.bus),
-        cell('Last sign of life', { class: 'muted' }, row.lastSeenAt === null ? '–' : ago(row.lastSeenAt, view.now)),
+        cell('Last sign of life', { class: 'muted' }, row.lastSeenAt === null ? '–' : ago(row.lastSeenAt, view.now), row.elsewhere && h('small', { class: 'under' }, 'its last message')),
         cell('Holds', { class: 'mono' }, ids(row.holds)),
         cell('Waits for it', { class: 'mono' }, ids(row.waits)),
-        cell('Ask', { class: 'act' }, isAsked(data, row.agent, row.bus) ? h('span', { class: 'faint small' }, 'Asked to check in') : h('button', { class: 'btn sm', 'data-a': 'check-in', 'data-id': key, 'aria-label': `Ask ${row.agent} to check in on ${row.bus}` }, 'Ask to check in')));
+        cell('Ask', { class: 'act' }, row.isAsked ? h('span', { class: 'faint small' }, 'Asked to check in') : h('button', { class: 'btn sm', 'data-a': 'check-in', 'data-id': key, 'aria-label': `Ask ${row.agent} to check in on ${row.bus}` }, 'Ask to check in')));
     }), view.filter === null ? 'No agent watches a bus.' : 'No agent watches this bus.'),
   ];
 }
@@ -359,14 +359,14 @@ const newBusPage = (form: RemoteForm): Child[] => [
 ];
 
 function busPage(bus: Bus, data: Data, view: Shown): Child[] {
-  const watchers = data.status?.watchers.filter((watcher) => watcher.bus === bus.name) ?? [];
+  const watchers = data.status === null ? [] : agentRows(data.items, data.status, bus.name);
   return [
     h('div', { class: 'crumbs' }, h('a', { href: '#buses' }, 'Buses'), ` / ${bus.name}`),
     pageHead(bus.name, bus.isDefault ? 'This is the default bus: agents use it when they name no other.' : bus.remote === null ? 'Only on this computer.' : 'Shared through a remote.', bus.isDefault ? null : button('default', 'Make default')),
     view.form !== null && view.form.bus === bus.name ? formSection(view.form) : h('div', { 'data-key': 'where' }, section('Where it lives', '', ...whereItLives(bus, data, view))),
     section('Message standard', 'The rules every message on this bus follows.', row('book', `Version ${bus.standard}`, bus.standard > 1 ? 'The newest one. A PR says how many reviewers it wants.' : 'It moves to version 2 by itself once its remote does. Until then a PR has no review places.')),
     section('Who is watching', '', watchers.length === 0 ? h('p', { class: 'card-pad muted' }, 'No agent yet. Ask one to watch this bus.')
-      : watchers.map((watcher) => h('div', { class: 'list-row', 'data-key': watcher.agent }, h('div', { class: 'grow' }, agent(watcher.agent)), h('span', { class: 'faint small' }, ago(watcher.lastSeenAt, view.now))))),
+      : watchers.map((watcher) => h('div', { class: 'list-row', 'data-key': watcher.agent }, h('div', { class: 'grow' }, agent(watcher.agent), (watcher.elsewhere || watcher.session === null) && h('small', { class: 'session' }, watcher.elsewhere ? ELSEWHERE : AWAY)), h('span', { class: 'faint small' }, watcher.elsewhere && 'last message ', ago(watcher.lastSeenAt, view.now))))),
     section('Remove', '', h('div', { class: 'list-row' }, h('div', { class: 'grow' }, h('b', {}, 'Remove this bus from aibus'), h('span', { class: 'muted small' }, bus.isDefault ? 'Not while it is the default bus. Make another bus the default first.' : `With its messages on this computer.${bus.remote === null ? '' : ' The bus on the remote stays.'}`)), button('remove-bus', 'Remove bus', 'danger sm', bus.isDefault ? { 'aria-disabled': 'true' } : {}))),
   ];
 }

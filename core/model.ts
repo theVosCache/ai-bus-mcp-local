@@ -59,6 +59,12 @@ export interface Bus {
 export interface Watcher {
   agent: string;
   bus: string;
+  /**
+   * An agent of someone else, or of the user on another computer (aibus 0.8.0 and later). aibus knows it only by its messages: `lastSeenAt` is
+   * its last one, and it has no session here.
+   */
+  elsewhere: boolean;
+  joinedAt: string | null;
   lastSeenAt: string | null;
 }
 
@@ -154,7 +160,7 @@ export function readStatus(json: Json): Status {
       standard: typeof bus['standard'] === 'number' ? bus['standard'] : 1,
       sync: bus['sync'] === undefined || bus['sync'] === null ? null : readSync(object(bus['sync'])),
     })),
-    watchers: list(json['watchers']).map((watcher) => ({ agent: text(watcher['agent']), bus: text(watcher['bus']), lastSeenAt: timeOrNull(watcher['last_seen_at']) })),
+    watchers: list(json['watchers']).map((watcher) => ({ agent: text(watcher['agent']), bus: text(watcher['bus']), elsewhere: watcher['elsewhere'] === true, joinedAt: timeOrNull(watcher['joined_at']), lastSeenAt: timeOrNull(watcher['last_seen_at']) })),
     sessions: list(json['sessions']).map((session) => ({ id: text(session['id']), agent: text(session['agent']), watching: texts(session['watching']) })),
     person: text(json['person']),
     timezone: textOrNull(json['timezone']),

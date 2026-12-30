@@ -60,6 +60,8 @@ export async function fill(socket: string): Promise<Sample> {
   const anna = (id: string, header: string, body = '', version = 2): void => {
     relay.add(version === 2 ? 'team' : 'old', `🤖 ${header}${body === '' ? '' : `\n${body}`}${signed("Anna's Codex", 'codex@anna', id, version)}`);
   };
+  // Her agent watches from another computer, and is quiet since. An aibus before 0.8.0 does not show it.
+  relay.add('team', '🤖 JOINED - claude@anna\n\nABMS V2', 'joined', new Date(Date.now() - 20 * 60_000));
   anna('TK-AAAAA1', 'TASK - shop - Find the slow query', 'The category page takes 4 seconds.');
   anna('AS-AAAAA2', 'ASK - shop - Is the stock sync on the new schedule?', 'I see an update every 30 minutes.');
   await user.call('bus.add', { name: 'team', remote: 'relay', settings: { url, token: relay.token } }, 30_000);

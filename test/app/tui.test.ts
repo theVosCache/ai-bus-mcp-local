@@ -49,11 +49,11 @@ describe('side by side with the TUI', { skip: canRun ? false : 'this needs aibus
     assert.deepEqual(await appIds(), tuiIds());
 
     await next('agents', 'Agents');
-    const agents = lines().filter((line) => / s-[a-z0-9]{10} /.test(line)).map((line) => {
+    const agents = lines().filter((line) => /^│ *(>>)? *\S+@\S+ /.test(line)).map((line) => {
       const [agent = '', bus = '', session = ''] = line.replace(/^│ *(>>)?/, '').trim().split(/\s+/);
-      return [agent, session, bus, ...(line.match(/[A-Z]{2}-[A-Z0-9]{6}/g) ?? [])].join(' ');
+      return [agent, agent.endsWith('@tester') ? session : 'on another computer', bus, ...(line.match(/[A-Z]{2}-[A-Z0-9]{6}/g) ?? [])].join(' ');
     });
-    assert.equal(agents.length, 3);
+    assert.equal(agents.length, 4);
     assert.deepEqual(await texts(`[...document.querySelectorAll('table.agents tbody tr')].map((row) => [...row.querySelectorAll('.agent, .session, td:nth-child(2), .id')].map((one) => one.textContent).join(' '))`), agents);
 
     await next('history', 'History');

@@ -11,7 +11,7 @@ import { temporaryHome, until } from '../support/fake-aibus.ts';
 import { AppUnderTest, eventually } from '../support/page.ts';
 
 // With a real relay on this computer, and somebody else on it with an aibus of their own. AIBUS_TEST_RELAY: the folder with the connect lines
-// that `docker/local-relay.sh start 0.4.1 --people=tester,anna --standard=2` of the relay makes.
+// that `docker/local-relay.sh start 0.6.0 --people=tester,anna --standard=2` of the relay makes.
 const lines = process.env['AIBUS_TEST_RELAY'] ?? '';
 
 describe('the actions with a real relay', { skip: program === null || !fs.existsSync(path.join(lines, 'tester.line')) ? 'this needs aibus and AIBUS_TEST_RELAY' : false }, () => {
@@ -97,6 +97,25 @@ describe('the actions with a real relay', { skip: program === null || !fs.exists
     await click('#ask .primary');
     await see('Marked as merged', '#toast');
     assert.equal((await hersOf(pr)).state, 'merged');
+  });
+
+  it('shows an agent of somebody else that watches, and asks it to check in', async () => {
+    const row = '[data-key="codex@anna team"]';
+    const synced = async () => { await anna.call('bus.sync', { bus: 'team' }, 30_000); await click('[data-a=sync]'); };
+    await codex.call('watch', { bus: 'team' }, 30_000);
+    await go('agents');
+    await synced();
+    await see('on another computer', row);
+    await see('its last message', row);
+    await click(`${row} [data-a=check-in]`);
+    await see('Asked codex@anna to check in on team', '#toast');
+    await see('Asked to check in', row);
+    // Her aibus answers for it.
+    await synced();
+    await see('Ask to check in', row);
+    await codex.call('unwatch', { bus: 'team' }, 30_000);
+    await synced();
+    await eventually('it to leave', () => js(`document.querySelector('${row}') === null`), 15_000);
   });
 
   it('keeps the settings when the relay refuses a token, and makes the bus local', async () => {

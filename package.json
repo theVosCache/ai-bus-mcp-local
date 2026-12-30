@@ -1,7 +1,7 @@
 {
   "name": "ai-bus-mcp-local",
   "productName": "AI Bus Local",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A window on the aibus that runs on this computer.",
   "private": true,
   "license": "MIT",

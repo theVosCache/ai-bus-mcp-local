@@ -1,12 +1,13 @@
 import type { CallAnswer, Json } from '../core/bridge.ts';
 import { isGone } from '../core/errors.ts';
 import { readConnectLine, settingsFor } from '../core/connect-line.ts';
+import { isAsked } from '../core/lists.ts';
 import type { Bus, Driver, Item } from '../core/model.ts';
 import { changedSettings, may, outcome, synced, type Outcome } from '../core/outcome.ts';
 import type { Store } from '../core/store.ts';
 import { ask, choice, field, tell } from './ask.ts';
 import { h } from './dom.ts';
-import { chosenItem, isAsked, itemsOf, keyOf, type RemoteForm, type Shown } from './screens.ts';
+import { chosenItem, itemsOf, keyOf, type RemoteForm, type Shown } from './screens.ts';
 
 const LINE_HINT = 'Paste the line the remote gives you. It fills in what it holds. It can hold your token, so it is typed hidden.';
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
@@ -133,7 +134,7 @@ export function actionsOf({ view, store, draw, focus, drafts }: Page) {
   async function checkIn(key: string | null): Promise<void> {
     const watcher = status()?.watchers.find(({ agent, bus }) => `${agent} ${bus}` === key);
     if (key === null || watcher === undefined || busy.has(key)) return;
-    if (isAsked(store.data, watcher.agent, watcher.bus)) {
+    if (isAsked(store.data.items, watcher)) {
       tell({ kind: 'done', text: `${watcher.agent} was asked already, and did not answer yet` });
       return;
     }
