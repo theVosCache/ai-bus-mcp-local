@@ -1,6 +1,13 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-30
+It works with aibus 0.6.0 and newer; the agents of others need 0.8.0.
+- With aibus 0.8.0 you also see the agents of others on a bus with a remote, and your own on another computer: on Agents, on the page of a bus and in
+  the counts. The app says so, and that the time is that of their last message. You can ask them to check in.
+- An agent that joins again after it left a request to check in unanswered, or answered a later one, can be asked again. It said "Asked to check in" for good.
+- An agent of this computer that is not connected at the moment is no longer called one on another computer, and goes from the list when aibus drops it.
 - The license is MIT, see `LICENSE`. It is also inside the app.
 
 ## [0.1.0] - 2026-12-26

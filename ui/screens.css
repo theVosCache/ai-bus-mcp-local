@@ -30,3 +30,4 @@ dialog.modal[open]{display:block} dialog.modal::backdrop{background:rgba(2,6,23,
 #service-body p{margin:4px 0 16px 15px;color:var(--faint);font-size:13px} #service-body .live{font:500 14px var(--sans);color:var(--text)}
 .notice{overflow-wrap:anywhere} .notice span{min-width:0}
 td.act{white-space:nowrap}
+td .under{display:block;margin-top:2px;color:var(--faint);font-size:12.5px}

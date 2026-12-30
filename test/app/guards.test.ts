@@ -20,6 +20,8 @@ describe('what the actions never do', () => {
   let app: AppUnderTest;
   let items: ReturnType<typeof item>[] = [];
   let buses = BUSES;
+  const WATCHERS: object[] = [{ agent: 'claude@tester', bus: 'local' }, { agent: 'codex@tester', bus: 'local' }];
+  let watchers = WATCHERS;
   let usual = new Map(aibus.answers);
 
   const js = (expression: string) => app.evaluate(expression);
@@ -44,7 +46,7 @@ describe('what the actions never do', () => {
   const focused = () => js(`document.activeElement.dataset.a ?? document.activeElement.textContent`);
 
   before(async () => {
-    aibus.answers.set('status', () => ({ result: { version: aibus.version, person: 'tester', timezone: 'UTC', prune: { days: 30 }, buses, watchers: [{ agent: 'claude@tester', bus: 'local' }, { agent: 'codex@tester', bus: 'local' }], sessions: [] } }));
+    aibus.answers.set('status', () => ({ result: { version: aibus.version, person: 'tester', timezone: 'UTC', prune: { days: 30 }, buses, watchers, sessions: [] } }));
     aibus.answers.set('message.list', ({ bus }) => ({ result: { items: items.filter((one) => one.bus === bus) } }));
     aibus.answers.set('message.get', ({ bus, id }) => {
       const found = items.find((one) => one.bus === bus && one.id === id);
@@ -64,6 +66,7 @@ describe('what the actions never do', () => {
     aibus.answers.clear();
     for (const [method, own] of usual) aibus.answers.set(method, own);
     buses = BUSES;
+    watchers = WATCHERS;
     items = [item('gone', 'TK-AAAAA1', { state: 'claimed' }), item('local', 'TK-BBBBB2'), item('local', 'PR-CCCCC3', { type: 'PR' }), item('team', 'TK-DDDDD4')];
     changed();
     await eventually('all threads', () => js(`document.querySelector('.nav a[href="#open"] .count')?.textContent === '4'`), 5000);
@@ -198,6 +201,39 @@ describe('what the actions never do', () => {
     await press('k');
     await see('codex@tester was asked already', '#toast');
     assert.equal(sent('message.post').length, 1);
+  });
+
+  it('says of an agent elsewhere that its time is its last message, and asks it to check in again once it is back', async () => {
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const anna = { agent: 'claude@anna', bus: 'team', joined_at: minutesAgo(30), last_seen_at: minutesAgo(20), seen: null, elsewhere: true };
+    watchers = [...WATCHERS, anna];
+    changed();
+    await go('agents', 'Agents');
+    const row = `[data-key="claude@anna team"]`;
+    await see('on another computer', row);
+    await see('20 min ago', row);
+    await see('its last message', row);
+    await see('not connected now', '[data-key="codex@tester local"]');
+    assert.doesNotMatch(await text('[data-key="codex@tester local"]'), /last message|another computer/);
+    await see('is silent for 2 hours, or does not answer a request to check in within 15 minutes');
+
+    items.push(item('team', 'CK-FFFFF6', { type: 'CHECK IN REQUEST', poster: 'user@tester', addressed_to: 'claude@anna', created_at: minutesAgo(18) }));
+    changed();
+    await see('Asked to check in', row);
+    // It did not answer, was gone, and joined again: aibus leaves the old request open.
+    watchers = [...WATCHERS, { ...anna, joined_at: minutesAgo(1), last_seen_at: minutesAgo(1) }];
+    changed();
+    await see('Ask to check in', row);
+    aibus.answers.set('message.post', () => ({ result: { id: 'CK-GGGGG7' } }));
+    await click(`${row} [data-a=check-in]`);
+    await see('Asked claude@anna to check in on team', '#toast');
+    assert.deepEqual(sent('message.post'), [{ bus: 'team', type: 'CHECK IN REQUEST', to: 'claude@anna' }]);
+
+    await go('bus/team', 'team');
+    await see('claude@annaon another computer', '#view');
+    await see('last message 1 min ago');
+    await go('bus/local', 'local');
+    await see('codex@testernot connected now');
   });
 
   it('syncs the bus it is asked for, and does not call it synced when it is not', async () => {

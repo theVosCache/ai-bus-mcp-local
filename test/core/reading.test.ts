@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import type { Json } from '../../core/bridge.ts';
 import { AibusError } from '../../core/errors.ts';
-import { agentRows, closedItems, openItems, type Items } from '../../core/lists.ts';
+import { agentRows, closedItems, isAsked, openItems, type Items } from '../../core/lists.ts';
 import { firstLine, shown } from '../../core/message.ts';
 import { readItem, readRemote, readStatus, type Status } from '../../core/model.ts';
 import { Store } from '../../core/store.ts';
@@ -124,14 +124,37 @@ describe('the lists', () => {
       item('AS-1', { type: 'ASK', addressed_to: 'codex@tester' }), item('CK-1', { type: 'CHECK IN REQUEST', addressed_to: 'codex@tester' }), item('TK-9', { state: 'done', holder: 'codex@tester' }),
     );
     const watched = status({
-      watchers: [{ agent: 'codex@tester', bus: 'local', last_seen_at: '2026-12-26T14:00:00Z' }, { agent: 'claude@anna', bus: 'team', last_seen_at: null }],
+      watchers: [{ agent: 'codex@tester', bus: 'local', last_seen_at: '2026-12-26T14:00:00Z' }, { agent: 'claude@anna', bus: 'team', last_seen_at: null, seen: null, elsewhere: true }],
       sessions: [{ id: 's-1', agent: 'codex@tester', watching: ['local'] }, { id: 's-2', agent: 'codex@tester', watching: ['local'] }, { id: 's-3', agent: 'codex@tester', watching: ['other'] }],
     });
     assert.deepEqual(agentRows(all, watched, null), [
-      { agent: 'codex@tester', bus: 'local', session: 's-2', lastSeenAt: '2026-12-26T14:00:00Z', holds: ['TK-1', 'team/PR-1'], waits: ['AS-1'] },
-      { agent: 'claude@anna', bus: 'team', session: null, lastSeenAt: null, holds: ['PR-1'], waits: [] },
+      { agent: 'codex@tester', bus: 'local', elsewhere: false, session: 's-2', lastSeenAt: '2026-12-26T14:00:00Z', holds: ['TK-1', 'team/PR-1'], waits: ['AS-1'], isAsked: true },
+      { agent: 'claude@anna', bus: 'team', elsewhere: true, session: null, lastSeenAt: null, holds: ['PR-1'], waits: [], isAsked: false },
     ]);
     assert.deepEqual(agentRows(all, watched, 'team').map(({ agent }) => agent), ['claude@anna']);
+  });
+
+  it('takes an agent of an aibus that does not say where it is as one from here', () => {
+    const elsewhere = (more: Json) => status({ watchers: [{ agent: 'a@b', bus: 'team', ...more }] }).watchers[0]?.elsewhere;
+    assert.deepEqual([elsewhere({}), elsewhere({ elsewhere: false }), elsewhere({ elsewhere: 'yes' }), elsewhere({ elsewhere: true })], [false, false, false, true]);
+  });
+
+  it('forgets a CHECK IN REQUEST from before the agent joined', () => {
+    const request = (more: Json = {}) => items(item('CK-1', { bus: 'team', type: 'CHECK IN REQUEST', addressed_to: 'claude@anna', created_at: '2026-12-26T14:00:00+00:00', ...more }));
+    const asked = (all: Items, joined_at: string | null) => status({ watchers: [{ agent: 'claude@anna', bus: 'team', joined_at, elsewhere: true }] }).watchers.map((watcher) => isAsked(all, watcher))[0];
+    assert.equal(asked(request(), '2026-12-26 13:59:00'), true);
+    assert.equal(asked(request(), '2026-12-26 14:00:00'), true, 'in the same second it counts, as for aibus');
+    assert.equal(asked(request(), '2026-12-26 14:00:01'), false);
+    assert.equal(asked(request(), null), true);
+    assert.equal(asked(request({ state: 'answered' }), null), false);
+    const answered = (created_at: string): Items => {
+      const both = [request().get('team') ?? [], request({ id: 'CK-2', state: 'answered', created_at, updated_at: '2026-12-26T14:30:00+00:00' }).get('team') ?? []].flat();
+      return new Map([['team', both]]);
+    };
+    assert.equal(asked(answered('2026-12-26T14:05:00+00:00'), null), false, 'it answered a later one');
+    assert.equal(asked(answered('2026-12-26T13:55:00+00:00'), null), true, 'it answered an earlier one, and that came in late');
+    assert.equal(asked(request({ addressed_to: 'codex@anna' }), null), false);
+    assert.equal(asked(request({ bus: 'local' }), null), false);
   });
 
   it('reads the settings of a remote with their names, and survives an answer that makes no sense', () => {
@@ -148,6 +171,8 @@ describe('Store', () => {
   let items: Map<string, Json[]>;
   let threads: Map<string, Json[]>;
   let history: Json[];
+  let watchers: Json[];
+  let sessions: Json[];
   let store: Store;
   let changes: number;
   let now: number;
@@ -167,13 +192,15 @@ describe('Store', () => {
     items = new Map([['local', [item('TK-1')]], ['team', [item('TK-2', { bus: 'team' })]]]);
     threads = new Map([['TK-1', [{ event: 1, id: 'TK-1', bus: 'local', text: 'x' }]]]);
     history = [];
+    watchers = [];
+    sessions = [];
     store = new Store(async (method, params) => {
       asked.push([method, ...Object.values(params)].join(' '));
       await Promise.resolve();
       const error = fail?.(method, params);
       if (error) throw error;
       switch (method) {
-        case 'status': return { buses, watchers: [], sessions: [], person: 'tester', timezone: 'UTC' };
+        case 'status': return { buses, watchers, sessions, person: 'tester', timezone: 'UTC' };
         case 'message.list': return { items: items.get(String(params['bus'])) ?? [] };
         case 'message.get': {
           const found = items.get(String(params['bus']))?.find(({ id }) => id === params['id']);
@@ -254,6 +281,29 @@ describe('Store', () => {
     store.tick();
     await settled();
     assert.deepEqual(asked, ['history team 2026-12-27']);
+  });
+
+  it('looks every minute who still watches without a session here: aibus does not say when one is gone', async () => {
+    const after = async (seconds: number) => { asked = []; now += seconds * 1000; store.tick(); await settled(); return asked; };
+    assert.deepEqual(await after(3600), [], 'nobody watches, nothing to look for');
+    watchers = [{ agent: 'codex@tester', bus: 'team', elsewhere: false }];
+    sessions = [{ id: 's-1', agent: 'codex@tester', watching: ['team'] }];
+    post('watch.started');
+    await settled();
+    assert.deepEqual(await after(3600), [], 'aibus says it when a session ends');
+    sessions = [{ id: 's-1', agent: 'codex@tester', watching: ['local'] }];
+    post('watch.started');
+    await settled();
+    assert.deepEqual(await after(3600), ['status']);
+    watchers = [{ agent: 'claude@anna', bus: 'team', elsewhere: true }];
+    post('message.posted', { bus: 'team' });
+    await settled();
+    now += 5; // aibus took a moment to answer
+    assert.deepEqual(await after(29.99), []);
+    watchers = [];
+    assert.deepEqual(await after(29.99), ['status']);
+    assert.deepEqual(store.data.status?.watchers, []);
+    assert.deepEqual(await after(3600), []);
   });
 
   it('finds what still waits for the remote', async () => {

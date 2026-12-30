@@ -56,6 +56,7 @@ describe('the screens', { skip: program === null ? 'there is no aibus' : false }
   it('shows who watches, what happened and where the buses are', async () => {
     await go('agents', 'Agents');
     assert.match(await text('table.agents'), /codex@tester[\s\S]*just now[\s\S]*PR-[\s\S]*TK-/);
+    assert.match(await text('[data-key="claude@anna team"]'), /on another computer.*2\d min ago.*its last message.*Ask to check in/);
     await go('history', 'History');
     await has('the history', 'table.history', 'does not count');
     assert.match(await text('table.history'), /JOINED/);

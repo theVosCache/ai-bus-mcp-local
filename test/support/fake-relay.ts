@@ -42,9 +42,9 @@ export class FakeRelay {
   }
 
   /** A message from someone else on the bus, taken as it is. */
-  add(bus: string, text: string, ref = `other-${Math.random()}`): Stored {
+  add(bus: string, text: string, ref = `other-${Math.random()}`, at = new Date()): Stored {
     const all = this.#events.get(bus) ?? [];
-    const stored = { seq: all.length + 1, bus, id: / - ([A-Z]{2}-[A-Z0-9]{6})(?: - ABMS V\d)?$/.exec(text)?.[1] ?? null, text, created_at: new Date().toISOString(), ref };
+    const stored = { seq: all.length + 1, bus, id: / - ([A-Z]{2}-[A-Z0-9]{6})(?: - ABMS V\d)?$/.exec(text)?.[1] ?? null, text, created_at: at.toISOString(), ref };
     this.#events.set(bus, [...all, stored]);
     return stored;
   }

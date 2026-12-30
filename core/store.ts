@@ -1,5 +1,6 @@
 import type { AibusEvent, Json } from './bridge.ts';
 import { isGone } from './errors.ts';
+import { sessionOf } from './lists.ts';
 import { list, readDrivers, readItem, readMessage, readRemote, readStatus, readThread, type Driver, type Item, type Message, type Remote, type Status, type Thread } from './model.ts';
 import { dayBack } from './times.ts';
 
@@ -43,6 +44,8 @@ interface Wanted {
 const MANY = 10;
 /** How far back a message is looked for that still waits for the remote. */
 const RECENT = 500;
+/** How old the status may be, in milliseconds, while somebody watches without a session here. Less than two ticks of the page: one a minute. */
+const LOOK = 45_000;
 
 const nothing = (): Wanted => ({ status: false, lists: new Set(), items: new Map(), thread: false, history: false, remote: false, synced: new Set() });
 const codeOf = (error: unknown): string => (typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '');
@@ -69,6 +72,7 @@ export class Store {
   /** Counts the connections: what fails on an old one says nothing about the new one. */
   #times = 0;
   #drivers: Json | null = null;
+  #statusAt = 0;
   #refreshed: (() => void)[] = [];
 
   constructor(call: Call, { now = Date.now, settle = 20, retryAfter = 5000 }: { now?: () => number; settle?: number; retryAfter?: number } = {}) {
@@ -139,8 +143,13 @@ export class Store {
     this.#soon(this.#settle);
   }
 
-  /** A new day has begun: the history of today is another one. */
+  /** Time passed. An agent without a session here that is silent too long is gone without an event, and at midnight the history of today is another one. */
   tick(): void {
+    const { status } = this.data;
+    if (status?.watchers.some((watcher) => sessionOf(status, watcher) === null) === true && this.#now() - this.#statusAt >= LOOK) {
+      this.#wanted.status = true;
+      this.#soon(0);
+    }
     const { history } = this.#view;
     if (history !== null && this.data.history !== null && this.data.history.key !== historyKey(history.bus, history.back, this.#now(), this.data.status?.timezone ?? null)) {
       this.#wanted.history = true;
@@ -261,6 +270,7 @@ export class Store {
     const answer = await this.#call('status', {});
     const status = readStatus(answer);
     this.data.status = status;
+    this.#statusAt = this.#now();
     const names = new Set(status.buses.map(({ name }) => name));
     for (const name of this.data.items.keys()) {
       if (!names.has(name)) this.data.items.delete(name);
