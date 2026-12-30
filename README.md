@@ -62,7 +62,8 @@ aibus goes on when you quit the app. Stop it with:
 npm run stop
 ```
 
-`npm run pack:own` makes the app as it is released, without its checks, in `dist/own/mac-arm64`. That one does use your own buses.
+`npm run pack:own` makes the app as it is released, without its checks, in `dist/own.noindex/mac-arm64`. That one does use your own buses. Spotlight skips a folder
+whose name ends in `.noindex`, so it finds only the app you installed.
 
 ### Checks
 **No automatic run may take the focus.** Somebody works on the Mac meanwhile: a test, or a try by a script, shows no window, no dialog and no Dock icon.

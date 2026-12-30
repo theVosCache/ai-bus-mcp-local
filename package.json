@@ -24,13 +24,13 @@
     "start": "npm run build && node scripts/start.ts",
     "stop": "node scripts/start.ts stop",
     "pack": "npm run build && electron-builder --dir",
-    "pack:own": "node scripts/build.ts --release && electron-builder --dir -c.directories.app=dist/own-app -c.directories.output=dist/own",
+    "pack:own": "node scripts/build.ts --release && electron-builder --dir -c.directories.app=dist/own-app -c.directories.output=dist/own.noindex",
     "release": "node scripts/release.ts"
   },
   "build": {
     "appId": "nl.thevoscache.aibuslocal",
     "directories": {
-      "output": "dist"
+      "output": "dist/dev.noindex"
     },
     "files": [
       "out/**",

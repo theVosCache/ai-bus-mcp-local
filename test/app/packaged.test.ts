@@ -9,7 +9,7 @@ import { AppUnderTest, eventually } from '../support/page.ts';
 
 // AIBUS_TEST_BUNDLE: another one, such as the release. That one has its own folder for settings, so it is told to use the one of the test.
 const given = process.env['AIBUS_TEST_BUNDLE'];
-const bundle = path.resolve(given ?? 'dist/mac-arm64/AI Bus Local.app');
+const bundle = path.resolve(given ?? 'dist/dev.noindex/mac-arm64/AI Bus Local.app');
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string };
 const text = (command: string, args: string[]) => spawnSync(command, args, { encoding: 'utf8' }).stdout;
 
