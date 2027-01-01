@@ -36,16 +36,17 @@ describe('side by side with the TUI', { skip: canRun ? false : 'this needs aibus
     await real.stop();
   });
 
-  it('has the same open threads in the same order, with the same states and places', async () => {
-    assert.equal(tuiIds().length, 9);
+  it('has the same open threads in the same order, with the same states and reviews', async () => {
+    assert.equal(tuiIds().length, 13);
     assert.deepEqual(await appIds(), tuiIds());
-    const states = lines().filter((line) => ID.test(line)).map((line) => / (claimed|answered|open)( \d\/\d)?/.exec(line)?.[0].trim());
-    assert.deepEqual(await texts(`[...document.querySelectorAll('.it')].map((one) => [one.querySelector('.pill').textContent, one.querySelector('.places:not(.wait) span')?.textContent].filter(Boolean).join(' '))`), states);
+    const states = lines().filter((line) => ID.test(line)).map((line) => / (claimed|answered|open \d\/\d|open|in review, \d\/\d approved|changes requested|updated, review again|approved \d\/\d) /.exec(line)?.[1]);
+    assert.deepEqual(await texts(`[...document.querySelectorAll('.it .pill')].map((one) => one.textContent)`), states);
+    assert.deepEqual(states.filter((state) => state !== undefined && !/^(claimed|answered|open)$/.test(state)).sort(), ['approved 1/1', 'changes requested', 'in review, 0/1 approved', 'open 0/1', 'updated, review again']);
   });
 
   it('has the same closed threads, agents, days and buses', async () => {
     await next('closed', 'Closed');
-    assert.equal(tuiIds().length, 3);
+    assert.equal(tuiIds().length, 4, 'with the answered CHECK IN REQUEST');
     assert.deepEqual(await appIds(), tuiIds());
 
     await next('agents', 'Agents');
@@ -62,7 +63,8 @@ describe('side by side with the TUI', { skip: canRun ? false : 'this needs aibus
     assert.deepEqual(await texts(`[...document.querySelectorAll('table.history tbody tr')].map((row) => [...row.children].slice(0, 4).map((one) => one.textContent).join(' '))`), history());
     tmux('send-keys', 'Left');
     await real.app.evaluate(`document.querySelector('[data-a=earlier]').click()`);
-    const day = String(await real.app.evaluate(`document.querySelector('.day h2').textContent`));
+    // The app adds the year on 1 January, the TUI does not.
+    const day = String(await real.app.evaluate(`document.querySelector('.day h2').textContent`)).replace(/ \d{4}$/, '');
     await eventually('the same day', () => lines().some((line) => line.includes(`History · ${day}`)));
 
     await next('buses', 'Buses');

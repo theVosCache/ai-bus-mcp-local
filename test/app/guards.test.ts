@@ -236,6 +236,44 @@ describe('what the actions never do', () => {
     await see('codex@testernot connected now');
   });
 
+  it('shows how far the review of a PR is, and its state and places when aibus does not say that', async () => {
+    const pr = (more: object) => { items = [item('local', 'PR-CCCCC3', { type: 'PR', reviewers: 2, places: ['codex@tester'], ...more })]; changed(); };
+    const shown = (selector: string, words: string) => eventually(`${words} in ${selector}`, async () => (await text(selector)) === words, 5000);
+    await read('local/PR-CCCCC3');
+    pr({});
+    await shown('.it .pill', 'open');
+    await shown('.it .places span[aria-hidden]', '1/2');
+    await shown('.thread-top .pill', 'open');
+    for (const [status, label, color] of [['open', 'open 1/2', 's-open'], ['in_review', 'in review, 0/2 approved', 's-claimed'], ['changes_requested', 'changes requested', 's-failed'], ['updated', 'updated, review again', 's-answered'], ['approved', 'approved 2/2', 's-approved'], ['new_in_a_later_aibus', '<b>on hold</b>', 's-open']] as const) {
+      pr({ review: { status, approved: 0, label } });
+      await shown('.it .pill', label);
+      await shown('.thread-top .pill', label);
+      assert.equal(await js(`document.querySelectorAll('.pill.${color}').length`), 2, label);
+      assert.equal(await js(`document.querySelector('.it .places')`), null, 'the places are not shown twice');
+      await see('1 of 2', '.thread-top .facts');
+      assert.equal(await js(`document.querySelector('.it .pill').title`), '1 of 2 review places taken');
+    }
+    pr({ state: 'merged' });
+    await go('closed', 'Closed');
+    await shown('.it .pill', 'merged');
+  });
+
+  it('moves a CHECK IN REQUEST to Closed when it is answered, and says nothing of waiting then', async () => {
+    const request = (state: string) => item('local', 'CK-EEEEE5', { type: 'CHECK IN REQUEST', poster: 'user@tester', addressed_to: 'codex@tester', state });
+    items = [request('open')];
+    changed();
+    await eventually('only the request', () => js(`document.querySelector('.nav a[href="#open"] .count').textContent === '1'`), 5000);
+    await read('local/CK-EEEEE5');
+    await see('This ends when codex@tester answers', '.thread');
+    items = [request('answered')];
+    changed();
+    await eventually('it is answered', async () => (await text('.thread-top .pill')) === 'answered', 5000);
+    assert.doesNotMatch(await text('.thread'), /This ends when/);
+    assert.equal(await text('.nav a[href="#open"] .count'), '0');
+    await go('closed', 'Closed');
+    await see('CHECK IN REQUEST', '.items');
+  });
+
   it('syncs the bus it is asked for, and does not call it synced when it is not', async () => {
     aibus.answers.set('bus.sync', () => ({ result: { remotes: [{ bus: 'team', error: 'The relay is being updated' }] } }));
     await go('bus/team', 'team');

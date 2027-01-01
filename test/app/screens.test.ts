@@ -43,6 +43,7 @@ describe('the screens', { skip: program === null ? 'there is no aibus' : false }
     assert.match(await text('.thread'), /1 of 2[\s\S]*codex@tester[\s\S]*1 place free[\s\S]*REQUEST CHANGES[\s\S]*to claude@tester[\s\S]*It is cleared too late/);
     assert.equal(await js(`document.querySelector('.refs a').href`), 'https://github.com/example/shop-api/pull/212');
     assert.doesNotMatch(await text('.thread'), /SIGNED BY|REVIEWERS:|REFS:/);
+    assert.match(await text('.thread-top'), /changes requested/);
     await open('team/TK-AAAAA1');
     assert.match(await text('.thread'), /Held by[\s\S]*codex@anna[\s\S]*breaks the message standard[\s\S]*🤖 STATUS - shop - Half way[\s\S]*SIGNED BY[\s\S]*the remote refused it\. This task is already claimed by codex@anna\./);
     await open(`old/${real.sample.ids['pending'] ?? ''}`);
@@ -50,6 +51,8 @@ describe('the screens', { skip: program === null ? 'there is no aibus' : false }
     assert.match(await text('.it.on'), /not sent/);
     await go('closed', 'Closed');
     assert.match(await text('.items'), /merged[\s\S]*cancelled[\s\S]*done/);
+    await open(local('checked in'));
+    assert.match(await text('.thread'), /answered[\s\S]*CHECK IN REQUEST[\s\S]*claude@tester/);
     assert.match(await text('.page-head'), /removed after 30 days/);
   });
 
@@ -292,7 +295,7 @@ describe('the screens', { skip: program === null ? 'there is no aibus' : false }
     await go('open', 'Open');
     await open(local('pr'));
     let tree = await names();
-    for (const one of [/^navigation: Main/, /^link: Open/, /^heading: Open/, /^group: Open threads/, /^button: PR open .*1 of 2 review places taken.*Cache the price list/, /^region: Thread/, /^heading: Cache the price list/, /^combobox: Show/]) assert.ok(tree.some((node) => one.test(node)), String(one));
+    for (const one of [/^navigation: Main/, /^link: Open/, /^heading: Open/, /^group: Open threads/, /^button: PR changes requested .*Cache the price list/, /^button: PR open 0\/1 .*0 of 1 review places taken.*A PR that is unreviewed/, /^region: Thread/, /^heading: Cache the price list/, /^combobox: Show/]) assert.ok(tree.some((node) => one.test(node)), String(one));
     for (const width of [1240, 690]) {
       await size(width, 800);
       await go('agents', 'Agents');

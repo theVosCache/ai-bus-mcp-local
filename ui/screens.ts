@@ -1,4 +1,4 @@
-import { agentRows, closedItems, openItems } from '../core/lists.ts';
+import { agentRows, closedItems, isFinished, openItems } from '../core/lists.ts';
 import { firstLine, shown } from '../core/message.ts';
 import type { Bus, Driver, Item, Message, Status, Sync, Thread } from '../core/model.ts';
 import { may } from '../core/outcome.ts';
@@ -78,7 +78,10 @@ const agent = (name: string): HTMLElement => h('span', { class: 'agent' }, icon(
 const type = (name: string): HTMLElement => h('span', { class: 'type' }, name);
 
 const STATES: Readonly<Record<string, string>> = { claimed: 's-claimed', open: 's-open', done: 's-done', merged: 's-merged', answered: 's-answered' };
-const state = (name: string): HTMLElement => h('span', { class: `pill ${STATES[name] ?? 's-cancelled'}` }, h('span', { class: 'dot' }), name);
+const REVIEWS: Readonly<Record<string, string>> = { in_review: 's-claimed', changes_requested: 's-failed', updated: 's-answered', approved: 's-approved' };
+/** For an open PR how far its review is, in the words of aibus. */
+const state = (item: Item): HTMLElement => h('span', { class: `pill ${item.review === null ? STATES[item.state] ?? 's-cancelled' : REVIEWS[item.review.status] ?? 's-open'}`, title: item.review === null || item.reviewers === null ? null : taken(item) }, h('span', { class: 'dot' }), item.review?.label ?? item.state);
+const taken = (item: Item): string => `${item.places.length} of ${item.reviewers ?? 0} review places taken`;
 const pageHead = (title: string, text: string, action: Child = null): HTMLElement => h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, title), h('p', {}, text)), action);
 const button = (action: string, text: string, kind = '', more: Record<string, string | null> = {}): HTMLElement => h('button', { class: `btn ${kind}`.trim(), type: 'button', 'data-a': action, ...more }, text);
 const small = (action: string, text: string, kind = ''): HTMLElement => button(action, text, `sm ${kind}`.trim());
@@ -130,16 +133,18 @@ const upToDate = (data: Data, view: Shown): string => (view.restarting ? 'Your a
 function itemButton(item: Item, chosen: boolean, data: Data, view: Shown): HTMLElement {
   const time = view.screen === 'closed' ? item.updatedAt : item.createdAt;
   return h('button', { class: chosen ? 'it on' : 'it', 'data-a': 'read', 'data-id': keyOf(item), 'data-key': keyOf(item), 'aria-current': chosen ? 'true' : null },
-    h('span', { class: 'row' }, type(item.type), state(item.state), places(item),
+    h('span', { class: 'row' }, type(item.type), state(item), places(item),
       data.unsent.has(keyOf(item)) && h('span', { class: 'places wait', title: 'Not sent to the remote yet' }, icon('clock', true), 'not sent'),
       h('time', { datetime: time, title: when(time, view.now, data.status?.timezone ?? null) }, age(time, view.now))),
     h('b', {}, item.tldr === '' ? item.type : item.tldr),
     h('small', {}, `${item.poster} → ${item.addressedTo ?? 'anyone'}`));
 }
 
+/** The review of a newer aibus has the number already. Only for who cannot see the screen it still says what `open 0/1` counts. */
 const places = (item: Item): Child => {
   if (item.reviewers === null) return null;
-  const words = `${item.places.length} of ${item.reviewers} review places taken`;
+  const words = taken(item);
+  if (item.review !== null) return item.review.status === 'open' && h('span', { class: 'sr' }, words);
   return h('span', { class: 'places', title: words }, icon('eye', true), h('span', { 'aria-hidden': 'true' }, `${item.places.length}/${item.reviewers}`), h('span', { class: 'sr' }, words));
 };
 
@@ -187,7 +192,7 @@ function actions(item: Item, view: Shown, status: Status): Child {
       h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: busy }, busy ? 'Posting' : 'Post reply'), button('unreply', 'Cancel', 'ghost')));
   }
   const can = may(item, status);
-  if (['done', 'cancelled', 'closed', 'merged'].includes(item.state)) return null;
+  if (isFinished(item)) return null;
   const note = item.type === 'CHECK IN REQUEST' ? `This ends when ${item.addressedTo ?? 'the agent'} answers. Nobody closes it.`
     : item.type === 'PR' ? (can.close ? 'Remarks about a PR go on the pull request itself.' : `Only ${item.poster} or its user closes this. A reviewer with a place can mark it as merged. Remarks go on the pull request itself.`)
       : can.close ? '' : `Only ${item.poster} or its user closes this.`;
@@ -200,7 +205,7 @@ function thread(item: Item, loaded: Thread | null, view: Shown, status: Status |
     h('button', { class: 'btn ghost sm back', 'data-a': 'list', 'data-key': 'back' }, '← Back to the list'),
     h('article', { class: 'card thread', 'data-key': `thread ${keyOf(item)}`, 'aria-label': item.tldr },
       h('div', { class: 'thread-top' },
-        h('div', { class: 'ids' }, h('span', { class: 'tid' }, item.id), type(item.type), state(item.state), item.project !== null && h('span', { class: 'chip' }, item.project), h('span', { class: 'chip' }, item.bus)),
+        h('div', { class: 'ids' }, h('span', { class: 'tid' }, item.id), type(item.type), state(item), item.project !== null && h('span', { class: 'chip' }, item.project), h('span', { class: 'chip' }, item.bus)),
         h('h2', { class: 'sum' }, item.tldr === '' ? item.type : item.tldr),
         facts(item)),
       messages === null ? h('p', { class: 'card-pad muted' }, 'Loading') : messages.map((message, index) => messageHtml(message, item, index === 0, view, status)),
