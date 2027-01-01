@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+- With aibus 0.10.0 an open PR shows how far its review is (BUS-14), in the list and in the thread: `open 0/1`, `in review, 0/1 approved`, `changes requested`,
+  `updated, review again` or `approved 1/1`. With an older aibus it shows its state and review places, as before.
+- An answered `CHECK IN REQUEST` is under Closed, as in `aibus tui` from 0.9.0. It was in neither list.
 
 ## [0.2.0] - 2026-12-30
 It works with aibus 0.6.0 and newer; the agents of others need 0.8.0.

@@ -106,10 +106,10 @@ describe('the lists', () => {
     assert.deepEqual(openItems(all, status(), 'team').map(({ id }) => id), ['TK-4']);
   });
 
-  it('has what is finished under Closed, and an answered CHECK IN REQUEST nowhere', () => {
-    const all = items(...['done', 'cancelled', 'closed', 'merged'].map((state, n) => item(`TK-${n}`, { state, updated_at: `2026-12-26T1${n}:00:00+00:00` })), item('CK-1', { type: 'CHECK IN REQUEST', state: 'answered' }), item('CK-2', { type: 'CHECK IN REQUEST' }));
-    assert.deepEqual(closedItems(all, status(), null).map(({ id }) => id), ['TK-3', 'TK-2', 'TK-1', 'TK-0']);
-    assert.deepEqual(openItems(all, status(), null).map(({ id }) => id), ['CK-2']);
+  it('has what is finished under Closed, also an answered CHECK IN REQUEST, but not an answered ASK', () => {
+    const all = items(...['done', 'cancelled', 'closed', 'merged'].map((state, n) => item(`TK-${n}`, { state, updated_at: `2026-12-26T1${n}:00:00+00:00` })), item('CK-1', { type: 'CHECK IN REQUEST', state: 'answered', updated_at: '2026-12-26T12:30:00+00:00' }), item('CK-2', { type: 'CHECK IN REQUEST' }), item('AS-1', { type: 'ASK', state: 'answered' }));
+    assert.deepEqual(closedItems(all, status(), null).map(({ id }) => id), ['TK-3', 'CK-1', 'TK-2', 'TK-1', 'TK-0']);
+    assert.deepEqual(openItems(all, status(), null).map(({ id }) => id), ['CK-2', 'AS-1']);
   });
 
   it('reads a time from the database of aibus as UTC', () => {
@@ -155,6 +155,13 @@ describe('the lists', () => {
     assert.equal(asked(answered('2026-12-26T13:55:00+00:00'), null), true, 'it answered an earlier one, and that came in late');
     assert.equal(asked(request({ addressed_to: 'codex@anna' }), null), false);
     assert.equal(asked(request({ bus: 'local' }), null), false);
+  });
+
+  it('reads how far the review of a PR is, and has none from an aibus that does not say it', () => {
+    const review = (value?: unknown) => readItem(item('PR-1', { type: 'PR', ...(value === undefined ? {} : { review: value as Json }) })).review;
+    assert.deepEqual(review({ status: 'in_review', approved: 0, label: 'in review, 0/1 approved' }), { status: 'in_review', label: 'in review, 0/1 approved' });
+    assert.deepEqual([review(), review(null), review('open'), review({}), review({ status: 'open', label: '' }), review({ status: 'open', label: 3 })], [null, null, null, null, null, null]);
+    assert.deepEqual(review({ label: 'on hold' }), { status: '', label: 'on hold' });
   });
 
   it('reads the settings of a remote with their names, and survives an answer that makes no sense', () => {

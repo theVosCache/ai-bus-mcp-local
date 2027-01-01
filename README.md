@@ -45,8 +45,9 @@ Quit the app and move it from Applications to the Trash. What it leaves is the p
 Chromium and macOS; remove these too: the folder `~/Library/Application Support/AI Bus Local` and the file `~/Library/Preferences/nl.thevoscache.aibuslocal.plist`. aibus and your buses stay as they are, and aibus goes on running for your agents.
 
 ## Work on it
-Needs Node 24 or newer, and aibus 0.8.0 (or its test build, next to this project in the workspace): the app works with 0.6.0 too, but two of its
-tests look for the agents of others, which an older aibus does not show.
+Needs Node 24 or newer, and aibus 0.10.0 (or its test build, next to this project in the workspace): the app works with 0.6.0 too, but some of its
+tests look for what an older aibus does not show: the agents of others, how far the review of a PR is, and an answered `CHECK IN REQUEST` under
+Closed in `aibus tui`.
 
 ```bash
 npm install

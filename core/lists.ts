@@ -26,15 +26,16 @@ const newest = (a: string, b: string): number => Date.parse(b) - Date.parse(a);
 const on = (items: Items, status: Status, bus: string | null): Item[] => status.buses.filter(({ name }) => bus === null || name === bus).flatMap(({ name }) => items.get(name) ?? []);
 
 /** An answered ASK still waits for its poster, but an answered CHECK IN REQUEST is over. */
-const isOpen = (item: Item): boolean => !FINISHED.includes(item.state) && !(item.type === CHECK_IN && item.state === 'answered');
+export const isFinished = (item: Item): boolean => FINISHED.includes(item.state) || (item.type === CHECK_IN && item.state === 'answered');
+const isOpen = (item: Item): boolean => !isFinished(item);
 
 /** Claimed first, then open, then answered; within those the last changed first. */
 export const openItems = (items: Items, status: Status, bus: string | null): Item[] =>
   on(items, status, bus).filter(isOpen).sort((a, b) => (ORDER[a.state] ?? 3) - (ORDER[b.state] ?? 3) || newest(a.updatedAt, b.updatedAt));
 
-/** The last finished first. An answered CHECK IN REQUEST is in neither list. */
+/** The last finished first. */
 export const closedItems = (items: Items, status: Status, bus: string | null): Item[] =>
-  on(items, status, bus).filter((item) => FINISHED.includes(item.state)).sort((a, b) => newest(a.updatedAt, b.updatedAt));
+  on(items, status, bus).filter(isFinished).sort((a, b) => newest(a.updatedAt, b.updatedAt));
 
 /**
  * A CHECK IN REQUEST that the agent did not answer yet. One from before it joined or answered another one does not count anymore, although

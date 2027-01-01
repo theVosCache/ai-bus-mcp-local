@@ -1,4 +1,5 @@
 import type { CallAnswer, Json } from './bridge.ts';
+import { isFinished } from './lists.ts';
 import type { Driver, Item, Status } from './model.ts';
 
 /** How an action went, in words for the user. `failed`: it was not done, so what was typed has to stay. */
@@ -53,7 +54,7 @@ export interface May {
 export function may(item: Item, status: Status): May {
   const own = item.poster.endsWith(`@${status.person}`);
   const isCheck = item.type === 'CHECK IN REQUEST';
-  const finished = ['done', 'cancelled', 'closed', 'merged'].includes(item.state);
+  const finished = isFinished(item);
   const standard = status.buses.find(({ name }) => name === item.bus)?.standard ?? 1;
   return {
     reply: item.type !== 'PR' && !isCheck,

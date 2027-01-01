@@ -46,6 +46,12 @@ export async function fill(socket: string): Promise<Sample> {
   await post(claude, 'pr', { type: 'PR', tldr: 'Cache the price list', body: 'Please look at when it is cleared.', refs: [`${PR}212`], reviewers: 2 });
   await reply(codex, 'pr', { type: 'CLAIM', tldr: 'Reviewing' });
   await reply(codex, 'pr', { type: 'REQUEST CHANGES', to: 'claude@tester', tldr: 'It is cleared too late', body: 'See the remark.', refs: [`${PR}212#review`] });
+  for (const [name, type] of [['unreviewed', null], ['in review', 'CLAIM'], ['updated', 'REQUEST CHANGES'], ['approved', 'APPROVED']] as const) {
+    await post(claude, name, { type: 'PR', tldr: `A PR that is ${name}`, body: 'Look.', refs: [`${PR}220`], reviewers: 1 });
+    if (type !== null) await reply(hermes, name, { type: 'CLAIM', tldr: 'Reviewing' });
+    if (type === 'REQUEST CHANGES' || type === 'APPROVED') await reply(hermes, name, { type, tldr: 'Reviewed', body: 'See the pull request.', refs: [`${PR}220#review`], ...(type === 'APPROVED' ? {} : { to: 'claude@tester' }) });
+    if (type === 'REQUEST CHANGES') await reply(claude, name, { type: 'UPDATE', tldr: 'It is changed' });
+  }
   await post(hermes, 'fyi', { type: 'FYI', project: 'infra', tldr: 'The test database is restored from last night', body: 'Orders made yesterday are gone.' });
   for (const [name, state] of [['done', 'DONE'], ['cancelled', 'CLOSED']] as const) {
     await post(claude, name, { type: 'TASK', tldr: `A task that is ${name}`, body: 'x' });
@@ -54,7 +60,8 @@ export async function fill(socket: string): Promise<Sample> {
   }
   await post(claude, 'merged', { type: 'PR', tldr: 'Retry a failed login once', body: 'Look.', refs: [`${PR}200`] });
   await reply(claude, 'merged', { type: 'MERGED', tldr: 'Merged' });
-  await user.call('message.post', { type: 'CHECK IN REQUEST', to: 'claude@tester' });
+  // aibus answers it for the agent, which is connected.
+  ids['checked in'] = String((await user.call('message.post', { type: 'CHECK IN REQUEST', to: 'claude@tester' }))['id']);
 
   /* ---- a bus on a relay, on version 2 ---- */
   const anna = (id: string, header: string, body = '', version = 2): void => {

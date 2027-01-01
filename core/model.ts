@@ -15,6 +15,8 @@ export interface Item {
   /** How many reviewers a PR asks for, on version 2 of the message standard; null for everything else. */
   reviewers: number | null;
   places: string[];
+  /** How far the review of an open PR is, with the text to show for it (aibus 0.10.0 and later); `state` stays open. */
+  review: { status: string; label: string } | null;
   createdAt: string;
   updatedAt: string;
   lastEvent: number;
@@ -114,6 +116,12 @@ const texts = (value: unknown): string[] => (Array.isArray(value) ? value.map(te
 const object = (value: unknown): Json => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {});
 export const list = (value: unknown): Json[] => (Array.isArray(value) ? value.map(object) : []);
 
+/** Null without a text to show: then the state says it. */
+const readReview = (json: Json): Item['review'] => {
+  const label = textOrNull(json['label']);
+  return label === null ? null : { status: text(json['status']), label };
+};
+
 export const readItem = (json: Json): Item => ({
   bus: text(json['bus']),
   id: text(json['id']),
@@ -126,6 +134,7 @@ export const readItem = (json: Json): Item => ({
   holder: textOrNull(json['holder']),
   reviewers: typeof json['reviewers'] === 'number' ? json['reviewers'] : null,
   places: texts(json['places']),
+  review: readReview(object(json['review'])),
   createdAt: text(json['created_at']),
   updatedAt: text(json['updated_at']),
   lastEvent: number(json['last_event']),
