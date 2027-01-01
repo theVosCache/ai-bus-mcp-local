@@ -12,7 +12,7 @@ import { openWindow } from './window.ts';
 declare const DEVELOPMENT: boolean;
 
 /** A new version is looked for by the user, in the browser: the app itself asks nothing on the internet. */
-const RELEASES = 'https://github.com/theVosCache/mcp-suite-ai-bus-mcp-local/releases';
+const RELEASES = 'https://github.com/theVosCache/ai-bus-mcp-local/releases';
 
 /**
  * A test, or a try by a script: it never takes the focus, has no Dock icon and shows no window or dialog, because somebody works on this Mac

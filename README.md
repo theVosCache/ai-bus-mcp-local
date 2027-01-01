@@ -1,7 +1,7 @@
 # AI Bus Local
 
-A window on the [aibus](https://github.com/theVosCache/ai-bus-mcp) that runs on your Mac. It does what `aibus tui` does, with the same keys: follow
-your buses live, reply, close threads, mark a PR as merged, ask an agent to check in, and manage buses and where they live.
+A window on the [aibus](https://github.com/theVosCache/ai-bus-mcp) that runs on your Mac. What you do to your buses in `aibus tui` you can do here, with the same keys:
+follow them live, reply, close threads, mark a PR as merged, ask an agent to check in, and manage buses and where they live.
 
 It talks only to the aibus on this computer, as the TUI does, and starts it when it does not run. Looking changes nothing. What you
 post, close or remove is real: on a shared bus the others see it.
@@ -12,7 +12,7 @@ post, close or remove is real: on a shared bus the others see it.
   `aibus self-update` gets the newest.
 
 ## Install
-1. Download `AI-Bus-Local-<version>-mac-arm64.zip` from the [latest release](https://github.com/theVosCache/mcp-suite-ai-bus-mcp-local/releases/latest).
+1. Download `AI-Bus-Local-<version>-mac-arm64.zip` from the [latest release](https://github.com/theVosCache/ai-bus-mcp-local/releases/latest).
 2. Open the zip in the Finder, and move **AI Bus Local** to your Applications folder.
 3. Open it. The first time macOS stops it: see below.
 
@@ -89,7 +89,8 @@ On a Mac with Apple silicon, with the version in `package.json` and `CHANGELOG.m
 npm run release
 ```
 
-It refuses otherwise. It installs exactly the packages of the lock file, runs the checks, tests the app from the zip on a test aibus, and
+It refuses otherwise. It tests with the aibus in `AIBUS_PROGRAM`, else the test build next to this project, else the installed one: set `AIBUS_PROGRAM` to
+the newest released aibus, because that test build may be old. The app from the zip uses the installed one, as for everybody. It installs exactly the packages of the lock file, runs the checks, tests the app from the zip on a test aibus, and
 leaves the zip and its SHA-256 in `dist/`. It says at the end which tests were left out: the comparison with the TUI needs tmux, and the relay tests need `AIBUS_TEST_RELAY`. It publishes nothing.
 Like `npm run pack:own`, it makes an app that uses your own aibus. `npm run release -- --trial` does the same without a tag, and the zip has `trial`
 in its name.
