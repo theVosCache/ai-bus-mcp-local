@@ -37,7 +37,7 @@ test/      core (fake aibus), aibus (a real one: AIBUS_PROGRAM, else the workspa
 
 ## Rules
 - Commit, push, release and make a repository only when the user asks. Conventional Commit messages.
-- **The repository is public** (`theVosCache/mcp-suite-ai-bus-mcp-local`; user, 2026-12-26). No paths with a user's name, and no names of people,
+- **The repository is public** (`theVosCache/ai-bus-mcp-local`; user, 2026-12-26). No paths with a user's name, and no names of people,
   customers, buses or relays that exist: not in code, sample data, tests or pictures. The design's sample data does have them: do not copy it.
 - Test-driven. `npm run check` and `npm test` pass before anything is reported as done; `test:aibus` and `test:app` too when the
   connection or the window changed.
