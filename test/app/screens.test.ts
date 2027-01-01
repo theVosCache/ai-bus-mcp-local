@@ -265,7 +265,7 @@ describe('the screens', { skip: program === null ? 'there is no aibus' : false }
     const menu = `electron.Menu.getApplicationMenu().items[0].submenu.items`;
     assert.deepEqual(JSON.parse(String(await real.app.inMain(`JSON.stringify([electron.app.name, electron.app.getVersion(), ${menu}.filter((item) => item.type !== 'separator').map((item) => item.label).slice(0, 2)])`))), ['AI Bus Local', (JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string }).version, ['About AI Bus Local', 'Look for a New Version…']]);
     await real.app.inMain(`${menu}.find((item) => item.label === 'Look for a New Version…').click()`);
-    assert.equal(await real.app.inMain(`JSON.stringify(globalThis.opened)`), '["https://github.com/theVosCache/mcp-suite-ai-bus-mcp-local/releases"]');
+    assert.equal(await real.app.inMain(`JSON.stringify(globalThis.opened)`), '["https://github.com/theVosCache/ai-bus-mcp-local/releases"]');
   });
 
   it('has the screens, the next bus and the days in its menu', async () => {
